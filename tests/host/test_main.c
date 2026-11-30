@@ -1,0 +1,26 @@
+/* test_main.c - host unit-test runner. */
+#include <stdio.h>
+#include "test.h"
+
+int test_failures;
+int test_checks;
+
+void test_timebase(void);
+void test_gzcheck(void);
+
+static const struct { const char *name; test_fn fn; } tests[] = {
+    { "timebase", test_timebase },
+    { "gzcheck",  test_gzcheck  },
+};
+
+int main(void)
+{
+    unsigned i;
+    for (i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
+        int before = test_failures;
+        tests[i].fn();
+        printf("%-10s %s\n", tests[i].name, test_failures == before ? "ok" : "FAIL");
+    }
+    printf("%d checks, %d failures\n", test_checks, test_failures);
+    return test_failures ? 1 : 0;
+}

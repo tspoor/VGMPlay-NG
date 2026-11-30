@@ -1,0 +1,23 @@
+# Allowlist for gate B of tools/check486.sh (linear sweep of the final EXE).
+#
+# Format: data:<symbol>
+# Effect: instructions "decoded" inside the region labelled by <symbol> are ignored.
+# Rule:   add a symbol only after checking in the library source that it is a
+#         constant table or string data, never code. Record where it comes from.
+#         Code we compile ourselves is covered by gate A, which has no allowlist.
+
+# zlib 1.3.1 crc32.c (compiled by us, also covered by gate A):
+#   local const z_crc_t FAR crc_table[]; crc_braid_table[][]; x2n_table[]
+data:_crc_table
+data:_crc_braid_table
+data:_x2n_table
+
+# DJGPP 2.05 libc, src/libc/dos/errno/doserr2e.c:
+#   static unsigned char map[] - DOS error -> errno lookup table
+#   (binary check: __doserr_to_errno indexes it with "mov _map(%edx),%al")
+data:_map
+
+# DJGPP 2.05 libc, src/libc/go32/dpmiexcp.c:
+#   static const char *exception_names[] - table of string pointers
+#   (binary check: its words point back at the preceding "Invalid TSS"... strings)
+data:_exception_names

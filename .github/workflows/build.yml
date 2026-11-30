@@ -1,0 +1,40 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # git describe / SOURCE_DATE_EPOCH need history
+
+      - name: Cache pinned downloads
+        uses: actions/cache@v4
+        with:
+          path: third_party/dl
+          key: deps-${{ hashFiles('deps.lock') }}
+
+      - name: Build toolchain image
+        run: docker build -t vgmpng-build docker/
+
+      - name: Build, check and test
+        run: |
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/src -w /src vgmpng-build \
+            sh -c 'git config --global --add safe.directory /src && make deps && make all test dist'
+
+      - name: Reproducibility (second clean build must be identical)
+        run: |
+          sha256sum dist/*.zip | tee first.sha
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/src -w /src vgmpng-build \
+            sh -c 'git config --global --add safe.directory /src && make clean && make dist'
+          sha256sum -c first.sha
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vgmpng-dos
+          path: dist/*.zip

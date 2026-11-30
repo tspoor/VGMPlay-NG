@@ -1,0 +1,8 @@
+/build/
+/dist/
+/third_party/dl/
+*.o
+*.exe
+*.EXE
+!/third_party/**/*.EXE
+/tests/corpus/
