@@ -273,6 +273,13 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
 - Intervals longer than 65,535 counts are split.
 - Risk: emulators may implement mode-2 reloads differently. Option A stays available as a fallback, selectable in config.
 
+**Decision (Phase 3, 2026-11-30): stay on scheduler A; B is not implemented.**
+- Measured on the real MoonDriver OPL3 track (3,777 write instants): with A at the default 4,403 Hz, events are late by 112 µs on average and 226 µs at most, and the spacing between consecutive events is off by at most ±0.22 ms on ~16 ms frames. That is far below what can be heard; rhythmic timing differences become noticeable at several milliseconds.
+- A has no drift (verified on the z486 against the RTC), costs 0.85-1.9 % CPU on the z486, and behaves identically in every emulator.
+- B would add per-event lookahead in the ISR and depends on mode-2 reload behaviour that differs between emulators (R3), for a gain that is not audible.
+- Finer quantisation is still available without new code: `/HZ:18000` gives 55 µs steps at about 4× the ISR count.
+- Revisit only if a test file shows audible timing problems.
+
 **Rejected options:**
 - **Main-loop polling** (VGMSlap): timing depends on the UI.
 - **PIT reprogramming from floats** (AdPlay): drifts.
@@ -308,13 +315,13 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
   - A VGM that contains no supported chip is rejected with a message and the playlist advances.
   - OPL2-family behaviour on an OPL3 (Phase 2): waveform select (E0-F5) only applies while the chip's WSE bit is set (YM3812) and never on YM3526/Y8950; reg 01 is consumed by the map. Y8950 ADPCM registers are filtered.
   - Dual on OPL3: chip-2 writes to registers with no bank-1 equivalent (timers, CSM/NOTE-SEL, rhythm BDh, NEW, 4-op) are dropped and counted.
-- **Shadow register file** (512 bytes per device), updated on every write. It is used for:
-  - pause/mute: carrier TL → 3Fh, restored from the shadow afterwards;
+- **Shadow register file** (512 bytes per device), updated on every write. It holds the music's own values; the chip may hold attenuated TL values. Implemented in Phase 3 (`core/oplvol.c`, `dev/opl.c`): only carriers are attenuated, following CNT, OPL3 4-op pairs and rhythm mode, and the attenuation is re-applied when a write changes which operators are carriers. It is used for:
+  - pause/mute: carrier attenuation 63 (about -47 dB) and the timeline held; resume restores it (notes keep their envelopes, so long-held notes may have decayed);
   - fade-out: integer TL offset applied to carriers, derived from the CNT/4-op/rhythm state;
-  - seek/fast-forward, later: run silently into the shadow, then flush it;
+  - seek: run silently into the shadow (from the start when going back), then send the whole shadow (`opl_flush`); notes sounding at the target restart from their attack;
   - optional suppression of redundant writes (off by default; VGMPlay does it).
 - **Loop and end handling:**
-  - Loop count uses VGMPlay semantics (§2.1), configurable from 0 to ∞. Optional fade over the last loop, with a configurable fade time.
+  - Loop count uses VGMPlay semantics (§2.1), configurable from 0 to ∞. Fade-out (Phase 3): after the last counted pass the loop keeps running while the carrier attenuation rises linearly in dB to 63 over the fade time (default 5 s, like VGMPlay); the track ends when the fade is complete. Tracks without a loop end without a fade.
   - End of track means silence, then signal to the foreground, which advances the playlist.
   - Zero-sample loops are ignored.
 
@@ -398,7 +405,7 @@ Cleanup is idempotent and guarded against re-entry. A hard CPU lock-up cannot be
 |---|---|---|
 | R1 | Worst-case IRQ0 latency on z486 during IDE (HPS-backed) and MISTERFS I/O is unknown. **Phase 2 data (z486):** 10-20 us typical, max 156 us while loading a 539 KB VGZ from disk; no drift over 80 s. MISTERFS drives not yet measured. | Measure with an instrumented build: latch the PIT in the ISR, histogram the lateness. Phase 0 data point: one status read from 388h takes about 236 ns on z486. If the latency is large, the timeline still catches up without drift. |
 | R2 | DPMI reflection overhead and behaviour under JEMM/EMM386 (V86 mode) versus a clean boot. | Benchmark CWSDPMI, CWSDPR0 and HDPMI32, each with and without EMM386. Document the recommended config. |
-| R3 | Emulator differences in PIT mode-2 reload (scheduler B). | Keep scheduler A as the default until B is verified on DOSBox-X, 86Box and z486. |
+| R3 | Emulator differences in PIT mode-2 reload (scheduler B). | **Closed (Phase 3):** scheduler B is not implemented (see §6.3 decision), so this no longer applies. |
 | R4 | OPL3 FPGA sounds different from a real YMF262 (envelope/rhythm details). | Out of our control. Compare against Nuked-OPL3 renders and report upstream. Phase 1 on z486: small audible differences remain with correct write delays; the user attributes them to the FPGA OPL3 (by ear, not yet compared against a render). |
 | R5 | The OPL FIFO has no full flag (`o_wr_full` unconnected). | **Occurred (Phase 1, z486):** `/DELAY:NONE` lost notes in a dense track; `/DELAY:OPL3` and `/DELAY:OPL2` fixed it. The z486 default is now the OPL3 profile. **Measured (Phase 2, z486, MoonDriver OPL3 demo):** `/DELAY:IO:8,8` (≈1.9 µs per half) is the shortest that plays every note; 4,4 (≈0.95 µs) loses notes, and the OPL3 profile was intermittent because its real wait was 0.7-1.5 µs (a `pit_delay()` rounding flaw, since fixed). New `Z486` profile: 3 µs / 3 µs, PIT-timed, the default when the core is detected; **confirmed complete by ear on the core (resolved)**. The cause inside the core was not investigated. |
 | R6 | Incomplete x87 on z486 versus DJGPP's startup FPU probe. | **Resolved (Phase 0):** VGMPROBE starts and runs on z486, and the FPU is reported present (docs/VERIFICATION.md). |
@@ -465,7 +472,7 @@ Cleanup is idempotent and guarded against re-entry. A hard CPU lock-up cannot be
 | **0. Foundations** | Repo, Dockerised DJGPP build, Makefile, host unit-test build, CI opcode check, licence files, `tests/CORPUS.md` | Reproducible `make` from a clean container; hello-world EXE runs in DOSBox-X and on z486 (also checks R6) |
 | **1. Engine MVP (CLI)** | `vgmplay-ng file.vgz`: header/GD3 parse, zlib in RAM, OPL detect/reset/silence, scheduler A, OPL2/OPL3/OPL1, loops with count, cleanup on all exits, instrumentation build | AC1 (A), AC3, AC7, AC8 in emulators; **first z486 measurements: R1, R2, R5** |
 | **2. Robustness & mapping** | Progressive decode, preload slot, dual OPL2, Y8950 FM, OPL3-on-OPL2 fallback, delay profiles, z486 probe, config file | AC4, AC5, AC6 on z486 |
-| **3. Timing refinement** | Scheduler B (if R3 allows), fade-out, pause via shadow, optional seek | AC1 (B) on all environments, or a documented decision to stay on A |
+| **3. Timing refinement** | Scheduler B (if R3 allows), fade-out, pause via shadow, optional seek | AC1 (B) on all environments, or a documented decision to stay on A. *Result: decision to stay on A (§6.3); fade, pause and seek implemented.* |
 | **4. UI** | Text-mode framework, browser with incremental scan, now-playing, LFN detection/status | AC2 on z486 |
 | **5. Playlists** | Editor, M3U load/save, relative resolve, 8.3 save option, shuffle/repeat, error skipping | AC9, M3U compatibility suite |
 | **6. Release** | Docs (install for FreeDOS and z486, config reference, licences), binary zip, performance report clearly marked as emulator or hardware | All ACs pass, with verification environment stated |

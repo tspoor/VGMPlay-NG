@@ -1,16 +1,13 @@
 /* opl.c - see opl.h */
 #include <stdio.h>
 #include <string.h>
+#include "core/oplvol.h"
 #include "core/timebase.h"
 #include "sys/io.h"
 #include "sys/pit.h"
 #include "dev/opl.h"
 
-/* Operator register offsets within a 0x20/0x40/0x60/0x80/0xE0 group. */
-static const uint8_t op_ofs[18] = {
-    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x08, 0x09, 0x0A,
-    0x0B, 0x0C, 0x0D, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15
-};
+#define op_ofs oplvol_op_ofs
 
 void opl_open(opl_t *o, uint16_t base, int opl3, opl_delay_t delay, unsigned a, unsigned d)
 {
@@ -38,15 +35,10 @@ void opl_open(opl_t *o, uint16_t base, int opl3, opl_delay_t delay, unsigned a, 
     o->arg_d = (uint16_t)d;
 }
 
-void opl_write(void *dev, uint8_t bank, uint8_t reg, uint8_t val)
+/* One register write to the chip, with the configured delays. No shadow update. */
+static void hw_write(opl_t *o, unsigned bank, uint8_t reg, uint8_t val)
 {
-    opl_t *o = dev;
-    uint16_t port;
-
-    bank &= 1;
-    if (bank && !o->opl3)
-        return;
-    port = (uint16_t)(o->base + (bank << 1));
+    uint16_t port = (uint16_t)(o->base + (bank << 1));
     if (o->delay == OPL_DELAY_IO) {
         unsigned i;
         io_out8(port, reg);
@@ -63,12 +55,125 @@ void opl_write(void *dev, uint8_t bank, uint8_t reg, uint8_t val)
         if (o->d_data)
             pit_delay(o->d_data);
     }
-    o->shadow[bank][reg] = val;
 }
 
 static int nbanks(const opl_t *o)
 {
     return o->opl3 ? 2 : 1;
+}
+
+static int is_tl(uint8_t reg)
+{
+    return reg >= 0x40 && reg <= 0x55 && (reg & 7) < 6;
+}
+
+/* Write every operator's TL from the shadow, with the attenuation on carriers. */
+static void apply_tl(opl_t *o)
+{
+    int b, i;
+    for (b = 0; b < nbanks(o); b++)
+        for (i = 0; i < 18; i++) {
+            uint8_t r = (uint8_t)(0x40 + op_ofs[i]), v = o->shadow[b][r];
+            if (o->att && oplvol_is_carrier((const uint8_t (*)[256])o->shadow, b, op_ofs[i]))
+                v = oplvol_tl(v, o->att);
+            hw_write(o, (unsigned)b, r, v);
+        }
+}
+
+void opl_write(void *dev, uint8_t bank, uint8_t reg, uint8_t val)
+{
+    opl_t *o = dev;
+
+    bank &= 1;
+    if (bank && !o->opl3)
+        return;
+    o->shadow[bank][reg] = val;
+    if (o->att && is_tl(reg) &&
+        oplvol_is_carrier((const uint8_t (*)[256])o->shadow, bank, (uint8_t)(reg - 0x40)))
+        val = oplvol_tl(val, o->att);
+    hw_write(o, bank, reg, val);
+    if (o->att && oplvol_affects_carriers(bank, reg))
+        apply_tl(o);                    /* the set of carriers may have changed */
+}
+
+void opl_write_shadow(void *dev, uint8_t bank, uint8_t reg, uint8_t val)
+{
+    opl_t *o = dev;
+    bank &= 1;
+    if (bank && !o->opl3)
+        return;
+    o->shadow[bank][reg] = val;
+}
+
+void opl_set_atten(opl_t *o, unsigned att)
+{
+    if (att > 63)
+        att = 63;
+    if (att == o->att)
+        return;
+    o->att = (uint8_t)att;
+    apply_tl(o);
+}
+
+/* Silence without touching the shadow: fastest release, key off, rhythm off. */
+static void raw_silence(opl_t *o)
+{
+    int b, i;
+    if (o->opl3)
+        hw_write(o, 1, 0x05, 0x01);
+    for (b = 0; b < nbanks(o); b++) {
+        for (i = 0; i < 18; i++) {
+            hw_write(o, (unsigned)b, (uint8_t)(0x80 + op_ofs[i]), 0xFF);
+            hw_write(o, (unsigned)b, (uint8_t)(0x40 + op_ofs[i]), 0x3F);
+        }
+        for (i = 0; i < 9; i++)
+            hw_write(o, (unsigned)b, (uint8_t)(0xB0 + i), 0x00);
+        if (b == 0)
+            hw_write(o, 0, 0xBD, 0x00);
+    }
+}
+
+void opl_shadow_reset(opl_t *o)
+{
+    int b, i;
+    memset(o->shadow, 0, sizeof(o->shadow));
+    for (b = 0; b < 2; b++)
+        for (i = 0; i < 18; i++)
+            o->shadow[b][0x40 + op_ofs[i]] = 0x3F;
+    o->shadow[0][0x04] = 0x80;
+}
+
+void opl_flush(opl_t *o)
+{
+    static const uint8_t groups[6] = { 0x20, 0x40, 0x60, 0x80, 0xE0, 0 };
+    int b, g, i;
+
+    raw_silence(o);
+    pit_delay(tb_us_to_pit(5000));
+    /* NEW is 1 from raw_silence (OPL3), so both banks are addressable now. */
+    for (b = 0; b < nbanks(o); b++) {
+        for (g = 0; groups[g]; g++)
+            for (i = 0; i < 18; i++) {
+                uint8_t r = (uint8_t)(groups[g] + op_ofs[i]), v = o->shadow[b][r];
+                if (groups[g] == 0x40 && o->att &&
+                    oplvol_is_carrier((const uint8_t (*)[256])o->shadow, b, op_ofs[i]))
+                    v = oplvol_tl(v, o->att);
+                hw_write(o, (unsigned)b, r, v);
+            }
+        for (i = 0; i < 9; i++) {
+            hw_write(o, (unsigned)b, (uint8_t)(0xA0 + i), o->shadow[b][0xA0 + i]);
+            hw_write(o, (unsigned)b, (uint8_t)(0xC0 + i), o->shadow[b][0xC0 + i]);
+        }
+    }
+    hw_write(o, 0, 0x08, o->shadow[0][0x08]);
+    if (o->opl3)
+        hw_write(o, 1, 0x04, o->shadow[1][0x04]);
+    hw_write(o, 0, 0xBD, o->shadow[0][0xBD]);
+    for (b = 0; b < nbanks(o); b++)
+        for (i = 0; i < 9; i++)
+            hw_write(o, (unsigned)b, (uint8_t)(0xB0 + i), o->shadow[b][0xB0 + i]);
+    if (o->opl3)
+        hw_write(o, 1, 0x05, o->shadow[1][0x05]);
 }
 
 void opl_silence(opl_t *o)
@@ -97,6 +202,7 @@ void opl_reset(opl_t *o)
 {
     int b, r;
 
+    o->att = 0;
     opl_silence(o);
     if (o->opl3)
         opl_write(o, 1, 0x05, 0x01);            /* NEW = 1 while bank 1 is cleared */

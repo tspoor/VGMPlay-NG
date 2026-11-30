@@ -83,3 +83,13 @@ Interpretation:
 | — | **MiSTer z486** | — | not yet tested | To do: dual-OPL2 music by ear (stereo split), `VGMPNG /STATS /TIME:60 TESTS\LONG.VGZ` (AC4 ISR load, AC5 memory), a multi-file session with /STATS (AC6 gap), METRO.VGM drift vs RTC (AC1), and `/DELAY:IO:a,d` on the track that lost notes, to find the smallest safe delay (R5). |
 
 The music time printed by /STATS counts a wait as played when it starts, so it can lead the timer by up to one wait (for example 17 ms for a 1/60 s frame).
+
+## Phase 3
+
+| Date | Environment | Build | Result | Notes |
+|---|---|---|---|---|
+| 2026-11-30 | Linux host | e876abc-dirty | `make all test dist` pass, incl. new carrier tests (2-op FM/additive, rhythm, all four OPL3 4-op connections, bank 1, NEW off) and TL saturation. | |
+| 2026-11-30 | Linux host | e876abc-dirty | Scheduler A quantisation on MoonDriver OPL3 DEMO 001 (3,777 write instants, 4,403 Hz): events late by 112 µs on average, 226 µs at most; spacing between consecutive events off by -221..+204 µs on ~16 ms frames. | Basis for the decision to stay on scheduler A (ARCHITECTURE.md §6.3). |
+| 2026-11-30 | **Emulator:** DOSBox-X, opl3 | e876abc-dirty | Fade: METRO.VGM /L:1 /FADE:3 ends at 13.000 s (10 s + 3 s). `/START:6` with the default 5 s fade plays 6 -> 15 s in 8.99 s of timer time. `/START` past the end of a track without a loop, or past the end of the fade, ends the track at once. LONG.VGZ /START:4 /TIME:8 plays 4 -> 8 s (timer 3.98 s). PIT in BIOS mode afterwards. | Seek is exercised through `/START`; the fade is audible only on real hardware. |
+| — | **Emulator:** not tested | — | Space (pause) and Left/Right (seek) keys. | Headless DOSBox-X has no keyboard input; confirmed on the z486 instead. |
+| 2026-11-30 | **MiSTer z486** | e876abc-dirty | Fade-out at the end of a looped track, Space pause/resume and Left/Right seek: all good (user). | Phase 3 features confirmed on the core, including the keys that headless DOSBox-X could not test. |

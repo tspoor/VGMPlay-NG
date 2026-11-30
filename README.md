@@ -2,7 +2,7 @@
 
 A native DOS VGM/VGZ player for real OPL2/OPL3 hardware, targeting the MiSTer z486 core running FreeDOS. It writes directly to the chip; there is no software emulation.
 
-**Status: Phase 2 (command-line player).** `VGMPNG.EXE` plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips, which share one OPL3. Tracks start before they are fully unpacked, and the next file loads in the background. `VGMPROBE.EXE` reports the environment. The text-mode UI, playlists and file browser come in later phases (see the plan).
+**Status: Phase 3 (command-line player).** `VGMPNG.EXE` plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips, which share one OPL3. Tracks start before they are fully unpacked, and the next file loads in the background. Looped tracks fade out; playback can be paused and moved forward or back. `VGMPROBE.EXE` reports the environment. The text-mode UI, playlists and file browser come in later phases (see the plan).
 
 - Architecture and plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Building: [docs/BUILD.md](docs/BUILD.md)
@@ -20,12 +20,16 @@ VGMPNG /L:1 A.VGZ B.VGZ C.VGM    play several files in order (N skips to the nex
 VGMPNG /P:220 SONG.VGZ           OPL at 220h
 VGMPNG /PAN:CENTRE DUAL.VGZ      two-chip files in the centre instead of left/right
 VGMPNG /TIME:30 *.VGZ            at most 30 seconds per track
+VGMPNG /FADE:0 SONG.VGZ          no fade-out after the last loop (default 5 seconds)
+VGMPNG /START:60 SONG.VGZ        start at 1:00
 VGMPNG /STATS SONG.VGZ           timer latency, ISR load, gaps, memory and drift vs RTC
 VGMPNG /DUMP:OUT.TXT SONG.VGZ    write the register stream to a file instead of playing
 VGMPNG /?                        all options
 ```
 
-Keys while playing: **Esc** or **Q** quits, **N** goes to the next file. Ctrl-C and Ctrl-Break also stop cleanly.
+Keys while playing: **Esc** or **Q** quits, **N** goes to the next file, **Space** pauses and resumes, **Left**/**Right** jump 10 seconds back/forward. Ctrl-C and Ctrl-Break also stop cleanly.
+
+After the last loop a looped track fades out over 5 seconds (`/FADE:s`, 0 = off). Pausing turns the volume of the sounding notes down to about -47 dB and stops the music; notes keep fading naturally while paused. After a jump, notes that were sounding at the new position start again from their attack.
 
 Settings can be kept in `VGMPNG.CFG` (current directory, else the program's directory); command-line options override it. The sample file in the zip lists every setting with its default, all commented out.
 

@@ -16,8 +16,9 @@
  *                   z486, about 1 us on ISA). For finding the minimum on a given
  *                   machine, not as a portable setting.
  *
- * A shadow copy of every register written is kept for later use (mute,
- * fade, flush after seek).
+ * A shadow copy of every register written is kept. It holds the music's
+ * values; the chip may hold attenuated TL values (fade, pause), and after a
+ * seek the shadow is sent as a whole (opl_flush).
  *
  * opl_write() is safe in the timer ISR. opl_silence() and opl_reset() are for
  * the foreground, with the playback ISR stopped; they need the PIT in mode 2.
@@ -38,6 +39,7 @@ typedef struct {
     uint8_t  delay;             /* opl_delay_t */
     uint16_t d_addr, d_data;    /* after the address / data write: PIT clocks, or port reads (IO) */
     uint16_t arg_a, arg_d;      /* the values given for US / IO, for display */
+    uint8_t  att;               /* extra carrier attenuation, 0.75 dB steps (fade, pause) */
     uint8_t  shadow[2][256];
 } opl_t;
 
@@ -46,6 +48,16 @@ void        opl_open(opl_t *o, uint16_t base, int opl3, opl_delay_t delay,
                      unsigned a, unsigned d);
 /* Signature matches vgm_write_fn, so the interpreter can call it directly. */
 void        opl_write(void *dev, uint8_t bank, uint8_t reg, uint8_t val);
+/* Updates the shadow only; nothing is sent (used while seeking). Same signature. */
+void        opl_write_shadow(void *dev, uint8_t bank, uint8_t reg, uint8_t val);
+/* Set the carrier attenuation (0 = none, 63 = about -47 dB) and rewrite the TL
+ * registers. Music writes keep being attenuated until it is set back to 0.
+ * Safe in the ISR; from the foreground only while the ISR is not writing. */
+void        opl_set_atten(opl_t *o, unsigned att);
+/* Set the shadow to the state opl_reset() leaves the chip in (no chip access). */
+void        opl_shadow_reset(opl_t *o);
+/* Silence the chip, then send the whole shadow (after a seek). */
+void        opl_flush(opl_t *o);
 /* Key off every channel with the fastest release, then wait for the release. */
 void        opl_silence(opl_t *o);
 /* Silence, then clear every register. Leaves the chip OPL2-compatible (NEW = 0). */

@@ -9,12 +9,14 @@ void test_timebase(void);
 void test_gzcheck(void);
 void test_vgm(void);
 void test_load(void);
+void test_oplvol(void);
 
 static const struct { const char *name; test_fn fn; } tests[] = {
     { "timebase", test_timebase },
     { "gzcheck",  test_gzcheck  },
     { "vgm",      test_vgm      },
     { "load",     test_load     },
+    { "oplvol",   test_oplvol   },
 };
 
 int main(void)

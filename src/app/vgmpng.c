@@ -28,6 +28,7 @@
 #include <pc.h>
 #include <dpmi.h>
 #include <crt0.h>
+#include <keys.h>
 #include "core/chipmap.h"
 #include "core/gd3.h"
 #include "core/timebase.h"
@@ -69,8 +70,10 @@ static struct {
     int         z486_probe;
     uint32_t    max_mb;
     uint32_t    time_limit;     /* seconds per track, 0 = none */
+    uint32_t    fade;           /* fade-out after the last loop, seconds, 0 = none */
+    uint32_t    start;          /* start each track at this second */
     const char *dump;
-} opt = { 0x388, 2, DEFAULT_DIVISOR, -1, 0, 0, 0, CHIPMAP_PAN_STEREO, 0, 1, 32, 0, NULL };
+} opt = { 0x388, 2, DEFAULT_DIVISOR, -1, 0, 0, 0, CHIPMAP_PAN_STEREO, 0, 1, 32, 0, 5, 0, NULL };
 
 /* ---- playback state shared with the ISR --------------------------------- */
 
@@ -83,13 +86,17 @@ static int32_t        credit;           /* PIT clocks the timeline may advance *
 static uint32_t       tick_period;
 static volatile uint32_t end_tick;      /* timer_ticks() when the last track ended */
 static volatile uint32_t stall_ticks;   /* ticks spent waiting for the loader */
+static volatile int   paused;           /* timeline held, carriers muted (also while seeking) */
+static uint32_t       fade_start;       /* sample position where the fade begins, 0 = no fade */
+static uint32_t       fade_len;         /* fade length in samples */
+static volatile unsigned fade_att;      /* current fade attenuation (0..63) */
 static int            opl_open_ok;
 
 static void play_tick(void)
 {
     uint32_t start;
 
-    if (!play_active)
+    if (!play_active || paused)
         return;
     credit += (int32_t)tick_period;
     start = eng.cmds;
@@ -109,6 +116,19 @@ static void play_tick(void)
             break;
         }
         credit -= (int32_t)tb_step(&tacc, w);
+    }
+    if (fade_start && eng.samples >= fade_start) {
+        uint32_t pos = eng.samples - fade_start;
+        unsigned att = pos >= fade_len ? 64 : (unsigned)((pos * 64ULL) / fade_len);
+        if (att >= 64) {                /* fade complete: end of track */
+            if (play_active) {
+                play_active = 0;
+                end_tick = timer_ticks();
+            }
+        } else if (att != fade_att) {
+            fade_att = att;
+            opl_set_atten(&opl, att);
+        }
     }
 }
 
@@ -150,12 +170,14 @@ static void usage(void)
          "               a,d (microseconds) or IO:a,d (status-port reads)\n"
          "  /HW:x        assume OPL2 or OPL3 instead of detecting it\n"
          "  /PAN:x       dual-chip files: STEREO (default) or CENTRE\n"
+         "  /FADE:s      fade out over s seconds after the last loop (default 5, 0 = off)\n"
+         "  /START:s     start each track at second s\n"
          "  /TIME:s      stop each track after s seconds (0 = no limit)\n"
          "  /NOZ486      skip the z486 signature probe\n"
          "  /STATS       timer latency, ISR load, gaps, memory and drift vs RTC\n"
          "  /DUMP:file   write the register stream to a file, no playback\n"
          "  /CFG:file    read settings from this file; /NOCFG reads none\n"
-         "Keys: Esc/Q quit, N next file");
+         "Keys: Esc/Q quit, N next file, Space pause, Left/Right seek 10 s");
 }
 
 static int parse_pair(const char *v, unsigned *a, unsigned *d)
@@ -229,6 +251,14 @@ static int set_option(const char *k, const char *v)
         if (!v || !isdigit((unsigned char)*v)) return -1;
         opt.time_limit = strtoul(v, NULL, 10);
         if (opt.time_limit > 86400) return -1;
+    } else if (!strcasecmp(k, "FADE")) {
+        if (!v || !isdigit((unsigned char)*v)) return -1;
+        opt.fade = strtoul(v, NULL, 10);
+        if (opt.fade > 60) return -1;
+    } else if (!strcasecmp(k, "START")) {
+        if (!v || !isdigit((unsigned char)*v)) return -1;
+        opt.start = strtoul(v, NULL, 10);
+        if (opt.start > 86400) return -1;
     } else if (!strcasecmp(k, "MAXMB")) {
         unsigned long mb = v ? strtoul(v, NULL, 10) : 0;
         if (mb < 1 || mb > 256) return -1;
@@ -541,7 +571,7 @@ static void print_session_stats(void)
 
 /* ---- playing -------------------------------------------------------------- */
 
-enum { R_DONE, R_NEXT, R_QUIT, R_FAIL, R_TIME };
+enum { R_DONE, R_NEXT, R_QUIT, R_FAIL, R_TIME, R_PAUSE, R_BACK, R_FWD };
 
 static int poll_key(void)
 {
@@ -549,8 +579,61 @@ static int poll_key(void)
         int k = getkey();
         if (k == 27 || k == 'q' || k == 'Q') return R_QUIT;
         if (k == 'n' || k == 'N')            return R_NEXT;
+        if (k == K_Space)                    return R_PAUSE;
+        if (k == K_Left)                     return R_BACK;
+        if (k == K_Right)                    return R_FWD;
     }
     return R_DONE;
+}
+
+/* Attenuation the fade calls for at sample position 'pos'. */
+static unsigned fade_att_at(uint32_t pos)
+{
+    if (!fade_start || pos < fade_start)
+        return 0;
+    pos -= fade_start;
+    return pos >= fade_len ? 63 : (unsigned)((pos * 64ULL) / fade_len);
+}
+
+/*
+ * Jump to sample position 'target'. The ISR is held; the interpreter runs
+ * silently into the shadow registers (from the start when going back), and
+ * then the whole register state is sent to the chip. Stops early at the end
+ * of the loaded data. Notes that were sounding start again from their attack.
+ */
+static void seek_to(track_t *t, uint32_t target, uint32_t loops_run, int user_paused)
+{
+    uint32_t f = irq_save();
+    paused = 1;
+    irq_restore(f);
+
+    if (target < eng.samples) {
+        opl_shadow_reset(&opl);
+        chipmap_init(&cmap, &t->h, opl.opl3, (chipmap_pan_t)opt.pan, opl_write_shadow, &opl);
+        vgm_exec_init(&eng, t->f.data, &t->h, loops_run, t->f.valid, chipmap_write, &cmap);
+        chipmap_start(&cmap);
+    } else {
+        cmap.out = opl_write_shadow;
+    }
+    eng.avail = t->f.valid < t->h.eof ? t->f.valid : t->h.eof;
+    while (eng.state == VGM_RUNNING && eng.samples < target) {
+        vgm_exec_run(&eng, 4096);
+        if (eng.stalled)
+            break;
+    }
+    cmap.out = opl_write;
+
+    /* The next event is due (samples - target) from now. */
+    tb_reset(&tacc);
+    credit = (eng.samples > target) ? -(int32_t)tb_samples_to_pit(eng.samples - target) : 0;
+    fade_att = fade_att_at(eng.samples);
+    opl.att = (uint8_t)(user_paused ? 63 : fade_att);
+    opl_flush(&opl);
+    if (eng.state != VGM_RUNNING) {
+        play_active = 0;
+        end_tick = timer_ticks();
+    }
+    paused = user_paused;
 }
 
 /* Background work while a track plays: finish it, then preload the next. */
@@ -574,7 +657,8 @@ static void background_load(track_t *cur, track_t *nxt)
 static int play_track(track_t *t, track_t *nxt)
 {
     uint32_t loops = vgm_effective_loops(&t->h, opt.loops);
-    uint32_t total = vgm_play_samples(&t->h, loops ? loops : 1);
+    uint32_t total = vgm_play_samples(&t->h, loops ? loops : 1) +
+                     ((t->h.loop_offset && loops) ? opt.fade * TB_VGM_RATE : 0);
     uint32_t last_shown = 0xFFFFFFFFUL, refresh = 0, r0, reset_ticks, gap_ticks;
     int result = R_DONE, show = isatty(1), have_gap = sess.have_end;
     char t1[16], t2[16];
@@ -585,11 +669,19 @@ static int play_track(track_t *t, track_t *nxt)
     r0 = timer_ticks();
     opl_reset(&opl);
     reset_ticks = timer_ticks() - r0;
-    vgm_exec_init(&eng, t->f.data, &t->h, loops, t->f.valid, chipmap_write, &cmap);
+    /* With a fade, the loop keeps running after the last counted pass until the
+     * fade has finished. */
+    fade_len = opt.fade * TB_VGM_RATE;
+    fade_start = (t->h.loop_offset && loops && fade_len) ? vgm_play_samples(&t->h, loops) : 0;
+    fade_att = 0;
+    paused = 0;
+    vgm_exec_init(&eng, t->f.data, &t->h, fade_start ? 0 : loops, t->f.valid, chipmap_write, &cmap);
     chipmap_start(&cmap);
     tb_reset(&tacc);
     credit = 0;
     stall_ticks = 0;
+    if (opt.start)
+        seek_to(t, opt.start * TB_VGM_RATE, fade_start ? 0 : loops, 0);
     tick_period = opt.divisor;
     if (opt.stats)
         timer_reset_stats();
@@ -601,6 +693,23 @@ static int play_track(track_t *t, track_t *nxt)
     while (play_active) {
         uint32_t now = timer_ticks();
         result = poll_key();
+        if (result == R_PAUSE) {
+            if (!paused) {
+                paused = 1;                     /* ISR stops before the chip is touched */
+                opl_set_atten(&opl, 63);
+            } else {
+                opl_set_atten(&opl, fade_att);
+                paused = 0;
+            }
+            last_shown = 0xFFFFFFFFUL;
+            result = R_DONE;
+        } else if (result == R_BACK || result == R_FWD) {
+            uint32_t pos = eng.samples, step = 10 * TB_VGM_RATE, was = paused;
+            pos = (result == R_FWD) ? pos + step : (pos > step ? pos - step : 0);
+            seek_to(t, pos, fade_start ? 0 : loops, was);
+            last_shown = 0xFFFFFFFFUL;
+            result = R_DONE;
+        }
         if (result != R_DONE)
             break;
         if (opt.time_limit && eng.samples / TB_VGM_RATE >= opt.time_limit) {
@@ -630,11 +739,14 @@ static int play_track(track_t *t, track_t *nxt)
                 fmt_time(t1, smp);
                 if (!t->h.loop_offset)
                     printf("\r  %s / %s   ", t1, t2);
+                else if (loops && pass > loops)
+                    printf("\r  %s / %s  fade out  ", t1, t2);
                 else if (loops)
                     printf("\r  %s / %s  loop %lu/%lu   ", t1, t2,
                            (unsigned long)pass, (unsigned long)loops);
                 else
                     printf("\r  %s  loop %lu (endless)   ", t1, (unsigned long)pass);
+                printf(paused ? "[paused] " : "         ");
                 fflush(stdout);
             }
         }
