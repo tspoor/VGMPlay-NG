@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* test_main.c - host unit-test runner. */
 #include <stdio.h>
 #include "test.h"

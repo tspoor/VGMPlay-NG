@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Toshio Spoor
 # Download the pinned dependencies listed in deps.lock and verify their SHA-256.
 # Usage: tools/fetch-deps.sh [name ...]   (no names = all entries)
 # Files that are already present and verified are not downloaded again.

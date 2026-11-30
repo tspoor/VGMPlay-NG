@@ -204,8 +204,8 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
 
 | Component | Licence | Obligation |
 |---|---|---|
-| Our code | **MIT** (proposed, matches VGMSlap) | — |
-| Ported VGMSlap routines | MIT | Keep "Copyright (c) 2024 MrKsoft" plus the licence text in source and docs. |
+| Our code | **GPL-3.0-or-later**, © 2026 Toshio Spoor (decided 2026-11-30; MIT had been proposed first) | SPDX and copyright header in every source file; binary zips must give access to the source (`SOURCE.TXT`). |
+| Ported VGMSlap routines | MIT | None were ported (own implementation). MIT code would be compatible and would keep its notice. |
 | AdPlay window/gcctimer ideas | zlib | Mark altered sources. Keep the notice if code is copied. |
 | zlib | zlib | Keep the notice in docs. |
 | DJGPP libc | GPL + runtime exception | none for our binary; document |
@@ -333,7 +333,7 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
   - `opl3`: ~0.3 µs / ~0.3 µs
   - `opl2`: 3.3 µs / 23 µs
   - `custom`
-- **Reset/silence:** the click-free sequence from VGMSlap (MIT): key-off, fast release, TL max, clear rhythm, clear 4-op (104h), then zero the ADSR. It runs on stop, track change, error, exit and Ctrl-Break.
+- **Reset/silence:** a click-free sequence (own implementation; VGMSlap's ordering was studied, no code copied): key-off, fast release, TL max, clear rhythm, clear 4-op (104h), then zero the ADSR. It runs on stop, track change, error, exit and Ctrl-Break.
 - On exit the chip is left in **OPL2-compatible state**, with NEW (105h) = 0, so other programs work afterwards.
 
 ### 6.6 Foreground responsiveness

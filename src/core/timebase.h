@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /*
  * timebase.h - exact integer conversion between VGM samples and PIT clocks.
  *

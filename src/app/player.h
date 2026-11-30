@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /*
  * player.h - playback engine for the CLI and the text-mode UI.
  *

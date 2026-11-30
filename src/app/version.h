@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* version.h - program version and build identity. */
 #ifndef VGM_APP_VERSION_H
 #define VGM_APP_VERSION_H

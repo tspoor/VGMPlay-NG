@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* vgmload.c - see vgmload.h */
 #include <stdlib.h>
 #include <string.h>

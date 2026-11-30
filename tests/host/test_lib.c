@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* test_lib.c - path helpers and the browser list. */
 #include <stdio.h>
 #include <string.h>

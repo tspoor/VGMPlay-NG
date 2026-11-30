@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* cpu.h - CPU class detection (386 / 486 / CPUID-capable). */
 #ifndef VGM_SYS_CPU_H
 #define VGM_SYS_CPU_H

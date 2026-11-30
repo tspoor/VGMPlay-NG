@@ -7,7 +7,13 @@ A native DOS VGM/VGZ player for real OPL2/OPL3 hardware, targeting the MiSTer z4
 - Architecture and plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Building: [docs/BUILD.md](docs/BUILD.md)
 - Verification log: [docs/VERIFICATION.md](docs/VERIFICATION.md)
-- Licences: [LICENSE](LICENSE) (MIT), [THIRD_PARTY.md](THIRD_PARTY.md)
+- Licences: [LICENSE](LICENSE) (GPL-3.0-or-later), [THIRD_PARTY.md](THIRD_PARTY.md)
+
+## Licence
+
+VGMPlay-NG is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE) for the full text.
+
+Every source file carries the SPDX identifier `GPL-3.0-or-later`. Third-party components and their licences are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Browsing and playing
 

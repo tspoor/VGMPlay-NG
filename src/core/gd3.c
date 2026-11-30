@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* gd3.c - see gd3.h */
 #include <string.h>
 #include "core/gd3.h"

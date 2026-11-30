@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /*
  * vgmprobe.c - VGMPlay-NG environment probe (Phase 0 "hello world").
  *

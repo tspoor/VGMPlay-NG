@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* test.h - minimal unit-test harness for host builds (no dependencies). */
 #ifndef VGM_TEST_H
 #define VGM_TEST_H

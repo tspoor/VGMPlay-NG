@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* vgmhdr.c - see vgmhdr.h. Field layout per the VGM 1.71 specification. */
 #include <string.h>
 #include "core/vgmhdr.h"

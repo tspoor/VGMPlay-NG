@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /*
  * playlist.h - playlist entries, M3U reading/writing, play order (portable).
  *

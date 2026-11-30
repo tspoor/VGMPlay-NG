@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* vgmdump.c - see vgmdump.h */
 #include "core/vgmdump.h"
 #include "core/chipmap.h"

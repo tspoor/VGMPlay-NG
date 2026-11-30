@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /*
  * vgmload.h - load a .vgm or .vgz file into RAM, in bounded steps.
  *

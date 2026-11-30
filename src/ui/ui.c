@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /*
  * ui.c - text-mode user interface (Phase 5: browser, playlist, now playing).
  *

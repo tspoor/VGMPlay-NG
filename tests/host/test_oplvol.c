@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* test_oplvol.c - carrier detection and TL attenuation. */
 #include <string.h>
 #include "test.h"

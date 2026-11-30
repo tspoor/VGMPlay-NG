@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /*
  * gd3.h - GD3 tag parsing (UTF-16LE -> code page 437).
  *

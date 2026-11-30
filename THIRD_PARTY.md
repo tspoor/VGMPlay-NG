@@ -1,5 +1,9 @@
 # Third-party components and licensing obligations
 
+VGMPlay-NG itself is licensed under the **GNU General Public License, version 3 or later** (`GPL-3.0-or-later`, full text in `LICENSE`). The components below are compatible with that: zlib's licence and DJGPP's runtime licences are GPL-compatible, and CWSDPMI is a separate program shipped alongside VGMPlay-NG, not linked into it.
+
+**Binary distributions** must give access to the corresponding source (GPL-3.0 section 6). `make dist` writes `SOURCE.TXT` into the zip with the repository address (`SOURCE_URL`) and the exact commit; set `SOURCE_URL` when building a release.
+
 | Component | Version | Licence | Where used | Obligation |
 |---|---|---|---|---|
 | zlib (Jean-loup Gailly, Mark Adler) | 1.3.1 | zlib licence | statically linked (inflate only) into DOS and host builds | Keep the notice below in the documentation. Mark any altered source (we use it unmodified). |
@@ -13,9 +17,12 @@ Projects used **only as references** (no code copied):
 - AdPlug (LGPL-2.1): not linked and not copied.
 - z486_MiSTer RTL (no licence file): read for hardware behaviour only.
 
-Planned ports, to be added when the code lands, with their notices kept in the affected source files:
+- VGMSlap (MrKsoft, MIT licence): studied for its OPL handling; **no code was copied**. The OPL detection, reset and silence routines in `src/dev/` are our own implementation of documented OPL behaviour. (Had code been ported, its MIT notice would have to be kept.)
 
-- VGMSlap, Copyright (c) 2024 MrKsoft, MIT licence: OPL reset ordering and detection logic.
+Test material:
+
+- The generated test files (`tests/tools/vgmgen.c`, `build/corpus/`, `TESTS\` in the zip) are original and covered by this project's licence.
+- Real music files used for testing are **not** in the repository (`.gitignore` excludes `*.vgm`, `*.vgz` and `tests/corpus/`); they belong to their composers and rippers and are listed only by name, source and SHA-256 in `tests/CORPUS.md`.
 
 ---
 

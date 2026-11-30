@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* options.c - see options.h */
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,7 +41,9 @@ void opt_usage(void)
          "  /STATS       timer latency, ISR load, gaps, memory and drift vs RTC\n"
          "  /DUMP:file   write the register stream to a file, no playback\n"
          "  /CFG:file    read settings from this file; /NOCFG reads none\n"
-         "Keys: Esc quit, N next, Space pause, Left/Right seek 10 s");
+         "Keys: Esc quit, N next, Space pause, Left/Right seek 10 s\n"
+         "\nFree software under the GNU GPL v3 or later; it comes with ABSOLUTELY NO\n"
+         "WARRANTY. See LICENSE.TXT; the source is listed in SOURCE.TXT.");
 }
 
 static int parse_pair(const char *v, unsigned *a, unsigned *d)

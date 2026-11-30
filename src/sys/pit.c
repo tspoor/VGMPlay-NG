@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* pit.c - see pit.h */
 #include "sys/io.h"
 #include "sys/pit.h"

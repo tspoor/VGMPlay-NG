@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* lfn.c - see lfn.h */
 #include <string.h>
 #include <dpmi.h>

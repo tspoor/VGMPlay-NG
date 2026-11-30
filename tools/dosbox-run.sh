@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Toshio Spoor
 # Run a DOS command headless in DOSBox-X and capture its output.
 #
 # Usage: tools/dosbox-run.sh <profile> <dir> "<dos command line>"

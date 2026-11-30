@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* cpu.c - see cpu.h */
 #include <string.h>
 #include "sys/cpu.h"

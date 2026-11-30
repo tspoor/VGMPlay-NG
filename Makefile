@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Toshio Spoor
 # VGMPlay-NG build
 #
 #   make              DOS build (build/dos/VGMPNG.EXE, VGMPROBE.EXE) + post-486 opcode check
@@ -23,6 +25,11 @@ ZLIB_STAMP   := $(ZLIB_DIR)/.extracted
 ZLIB_MODS    := adler32 crc32 inffast inflate inftrees zutil      # inflate side only
 CWS_ZIP      := third_party/dl/csdpmi7b.zip
 CWS_DIR      := build/src/cwsdpmi
+
+# Where the source of a release can be obtained (GPL-3.0 section 6). Written to
+# SOURCE.TXT in the dist zip; set it when building a release, e.g.
+#   make dist SOURCE_URL=https://github.com/<owner>/vgmplayng
+SOURCE_URL   ?=
 
 # Build identity. SOURCE_DATE_EPOCH (from git when available) keeps dist zips reproducible.
 BUILD_ID     := $(shell git describe --always --dirty --tags 2>/dev/null || echo nogit)
@@ -192,6 +199,7 @@ dist: $(PROBE_DIST) $(PLAYER_DIST) check486 $(CWS_DIR)/bin/CWSDPMI.EXE $(CORPUS_
 	cp $(CWS_DIR)/bin/CWSDPMI.EXE $(DIST_STAGE)/CWSDPMI.EXE
 	cp $(CWS_DIR)/bin/cwsdpmi.doc $(DIST_STAGE)/CWSDPMI.DOC
 	sed 's/$$/\r/' docs/VGMPNG.CFG > $(DIST_STAGE)/VGMPNG.CFG
+	tools/sourceinfo.sh "$(SOURCE_URL)" "$(BUILD_ID)" | sed 's/$$/\r/' > $(DIST_STAGE)/SOURCE.TXT
 	sed 's/$$/\r/' LICENSE > $(DIST_STAGE)/LICENSE.TXT
 	sed 's/$$/\r/' THIRD_PARTY.md > $(DIST_STAGE)/THIRDPTY.TXT
 	tools/buildinfo.sh "$(DOS_CC)" "$(BUILD_ID)" "$(DOS_CFLAGS)" | sed 's/$$/\r/' > $(DIST_STAGE)/BUILDINF.TXT

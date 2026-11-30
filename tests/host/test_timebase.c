@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* test_timebase.c - exactness of sample <-> PIT conversions. */
 #include <stdint.h>
 #include "test.h"

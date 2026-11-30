@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Toshio Spoor
 # Print build provenance for BUILDINF.TXT in the distribution.
 # Usage: tools/buildinfo.sh <dos-cc> <build-id> <cflags>
 set -eu

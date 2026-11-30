@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /*
  * pit.h - 8254 PIT channel 0 access for timing measurements and delays.
  *

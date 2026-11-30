@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /*
  * io.h - port I/O and interrupt-flag primitives (DJGPP / i486).
  */

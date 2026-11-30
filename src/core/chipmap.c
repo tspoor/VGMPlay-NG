@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* chipmap.c - see chipmap.h */
 #include <string.h>
 #include "core/chipmap.h"

@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* test_load.c - incremental loader: chunked .vgz/.vgm loading and error cases. */
 #include <stdio.h>
 #include <stdlib.h>

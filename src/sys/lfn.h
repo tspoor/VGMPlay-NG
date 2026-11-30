@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /*
  * lfn.h - detect DOS long-filename services (INT 21h AX=71A0h).
  *

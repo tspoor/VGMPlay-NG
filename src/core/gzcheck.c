@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* gzcheck.c - see gzcheck.h */
 #include <string.h>
 #include "zlib.h"

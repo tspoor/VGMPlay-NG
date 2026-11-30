@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Toshio Spoor
 # Fail if the build contains instructions that were introduced after the Intel 80486.
 #
 # Usage: tools/check486.sh OBJDUMP file.exe allowlist file.s...

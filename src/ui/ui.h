@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* ui.h - text-mode user interface: file browser and now-playing view. */
 #ifndef VGM_UI_UI_H
 #define VGM_UI_UI_H

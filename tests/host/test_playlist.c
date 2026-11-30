@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* test_playlist.c - M3U compatibility suite, playlist editing and play order. */
 #include <stdio.h>
 #include <stdlib.h>

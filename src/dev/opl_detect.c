@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* opl_detect.c - see opl_detect.h */
 #include <string.h>
 #include "core/timebase.h"

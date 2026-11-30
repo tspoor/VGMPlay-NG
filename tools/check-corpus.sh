@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Toshio Spoor
 # Check the generated corpus against its independent references.
 #
 # Usage: tools/check-corpus.sh <vgmdump> <corpus dir>

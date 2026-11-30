@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Copyright (C) 2026 Toshio Spoor */
 /* test_vgm.c - header, GD3 and interpreter tests, including a mutation fuzz run. */
 #include <stdlib.h>
 #include <string.h>
