@@ -48,7 +48,7 @@ int vgm_load_open(vgm_file_t *f, const char *path, uint32_t max_size)
         if (f->size == 0)
             return fail(f, "compressed file is empty");
         if (f->size > max_size)
-            return fail(f, "file exceeds the size limit");
+            return fail(f, "gzip size field is invalid, or the file exceeds the size limit");
         f->zs = zs = calloc(1, sizeof(z_stream));
         f->in = malloc(VGM_LOAD_CHUNK);
         if (!zs || !f->in)

@@ -41,20 +41,22 @@ ZLIB_CFLAGS  := -O2 -I$(ZLIB_DIR)
 # Sources
 CORE_SRC     := src/core/timebase.c src/core/gzcheck.c src/core/vgmhdr.c src/core/gd3.c \
                 src/core/vgmexec.c src/core/vgmload.c src/core/vgmdump.c src/core/chipmap.c \
-                src/core/oplvol.c
+                src/core/oplvol.c src/lib/path.c src/lib/dirlist.c
 SYS_SRC      := src/sys/pit.c src/sys/cpu.c src/sys/lfn.c src/sys/z486.c src/sys/timer.c \
                 src/dev/opl_detect.c src/dev/opl.c
-ISR_SRC      := src/core/vgmexec.c src/core/chipmap.c src/core/oplvol.c src/core/timebase.c src/sys/pit.c src/sys/timer.c src/dev/opl.c
+ISR_SRC      := src/app/player.c src/core/vgmexec.c src/core/chipmap.c src/core/oplvol.c src/core/timebase.c src/sys/pit.c src/sys/timer.c src/dev/opl.c
 TEST_SRC     := tests/host/test_main.c tests/host/test_timebase.c tests/host/test_gzcheck.c \
                 tests/host/test_vgm.c tests/host/test_load.c \
-                tests/host/test_oplvol.c
+                tests/host/test_oplvol.c tests/host/test_lib.c
 
 ZLIB_DOS_OBJ := $(patsubst %,build/dos/zlib/%.o,$(ZLIB_MODS))
 ZLIB_HOST_OBJ:= $(patsubst %,build/host/zlib/%.o,$(ZLIB_MODS))
 LIB_DOS_OBJ  := $(patsubst %.c,build/dos/%.o,$(CORE_SRC) $(SYS_SRC)) $(ZLIB_DOS_OBJ)
 LIB_HOST_OBJ := $(patsubst %.c,build/host/%.o,$(CORE_SRC)) $(ZLIB_HOST_OBJ)
 TEST_OBJ     := $(patsubst %.c,build/host/%.o,$(TEST_SRC))
-DOS_OBJ      := $(LIB_DOS_OBJ) build/dos/src/app/vgmprobe.o build/dos/src/app/vgmpng.o
+APP_OBJ      := $(patsubst %.c,build/dos/%.o,src/app/vgmpng.c src/app/options.c src/app/player.c \
+                src/app/cli.c src/ui/screen.c src/ui/ui.c)
+DOS_OBJ      := $(LIB_DOS_OBJ) build/dos/src/app/vgmprobe.o $(APP_OBJ)
 HOST_OBJ     := $(LIB_HOST_OBJ) $(TEST_OBJ) \
                 build/host/tests/tools/vgmgen.o build/host/tests/tools/vgmdump.o
 
@@ -106,7 +108,7 @@ build/dos/%.o: build/dos/%.s
 $(PROBE): $(LIB_DOS_OBJ) build/dos/src/app/vgmprobe.o
 	$(DOS_CC) -Wl,-Map,$(@:.EXE=.MAP) -o $@ $^
 
-$(PLAYER): $(LIB_DOS_OBJ) build/dos/src/app/vgmpng.o
+$(PLAYER): $(LIB_DOS_OBJ) $(APP_OBJ)
 	$(DOS_CC) -Wl,-Map,$(@:.EXE=.MAP) -o $@ $^
 
 build/dos/dist/%.EXE: build/dos/%.EXE

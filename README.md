@@ -2,16 +2,42 @@
 
 A native DOS VGM/VGZ player for real OPL2/OPL3 hardware, targeting the MiSTer z486 core running FreeDOS. It writes directly to the chip; there is no software emulation.
 
-**Status: Phase 3 (command-line player).** `VGMPNG.EXE` plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips, which share one OPL3. Tracks start before they are fully unpacked, and the next file loads in the background. Looped tracks fade out; playback can be paused and moved forward or back. `VGMPROBE.EXE` reports the environment. The text-mode UI, playlists and file browser come in later phases (see the plan).
+**Status: Phase 4 (text-mode UI).** Started without file names, `VGMPNG.EXE` opens a file browser with a now-playing panel; with file names it plays them with plain text output, as before. It plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips on one OPL3. Tracks start before they are fully unpacked, the next file loads in the background, looped tracks fade out, and playback can be paused and moved forward or back. `VGMPROBE.EXE` reports the environment. Playlists (M3U) come in Phase 5.
 
 - Architecture and plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Building: [docs/BUILD.md](docs/BUILD.md)
 - Verification log: [docs/VERIFICATION.md](docs/VERIFICATION.md)
 - Licences: [LICENSE](LICENSE) (MIT), [THIRD_PARTY.md](THIRD_PARTY.md)
 
-## Playing files
+## Browsing and playing
 
-Copy `VGMPNG.EXE`, `CWSDPMI.EXE` and (optionally) `VGMPNG.CFG` from the dist zip into one directory, then:
+Copy `VGMPNG.EXE`, `CWSDPMI.EXE` and (optionally) `VGMPNG.CFG` from the dist zip into one directory.
+
+```
+VGMPNG                           browse from the current directory
+VGMPNG C:\MUSIC                  browse from C:\MUSIC
+```
+
+The left side lists folders, `.vgm`/`.vgz` files and drives; the right side shows the GD3 tag, chip, format and loop of the playing track; the bottom lines show progress, messages and the keys. The title line shows the OPL in use and whether long file names are available on the current drive.
+
+| Key | Action |
+|---|---|
+| Up/Down, PgUp/PgDn, Home/End | move in the list |
+| Enter | open a folder or drive, or play a file |
+| Backspace | parent folder |
+| Space | pause / resume |
+| Left / Right | 10 seconds back / forward |
+| N / P | next / previous file |
+| S | stop |
+| Esc | quit (the DOS screen is restored) |
+
+Names and tags that are too long for their space scroll slowly; in the list, other long names end in `»`.
+
+Playing a file makes the music files of its folder the play queue: playback continues through that folder in list order, also while you browse elsewhere, and skips files that cannot be played. Music keeps playing while folders are read and files are loaded.
+
+## Playing files from the command line
+
+With file names, VGMPNG plays them in order with plain text output:
 
 ```
 VGMPNG SONG.VGZ                  play with OPL detection at 388h, loop body twice

@@ -10,6 +10,7 @@ void test_gzcheck(void);
 void test_vgm(void);
 void test_load(void);
 void test_oplvol(void);
+void test_lib(void);
 
 static const struct { const char *name; test_fn fn; } tests[] = {
     { "timebase", test_timebase },
@@ -17,6 +18,7 @@ static const struct { const char *name; test_fn fn; } tests[] = {
     { "vgm",      test_vgm      },
     { "load",     test_load     },
     { "oplvol",   test_oplvol   },
+    { "lib",      test_lib      },
 };
 
 int main(void)

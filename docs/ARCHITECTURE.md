@@ -375,6 +375,15 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
 - Tab switches panes.
 - Keys: Enter play/add, Ins mark, Space pause, S stop, N/P next/previous, F shuffle, R repeat mode, +/- loop count, Del remove, Ctrl-↑/↓ move, F2 save, F3 load, Esc/Q quit.
 - **GD3:** UTF-16LE → CP437 via a lookup table, Latin-1 range mapped and others shown as `?`. English fields are preferred, falling back to Japanese.
+- **Phase 4 implementation notes:**
+  - The playback core moved to `app/player.c` with a non-blocking API (`player_play`, `player_set_next`, `player_poll` returning events); the CLI (`app/cli.c`) and the UI (`ui/ui.c`) are front ends on it.
+  - Screen: off-screen buffer, rows that changed are copied with DJGPP `ScreenUpdateLine`; the DOS screen, cursor and video mode are saved and restored.
+  - Directory scan: `opendir`/`readdir` in batches of 32 per main-loop pass; DJGPP's `readdir` gives `d_type` from the find attributes (no `stat` per entry) and uses the LFN API when available; `closedir` frees the LFN search handle when a scan is abandoned. Sorting: parent, folders, files, drives; case-insensitive natural order.
+  - Drives: INT 21h AX=4409h per letter (no media access; works for redirector drives such as MISTERFS).
+  - Critical errors: DJGPP's startup installs a protected-mode INT 24h handler that answers "Fail" (`__djgpp_i24`: `mov al,3; iret`, [V-SRC] libc `exceptn.o`), and DPMI reflects real-mode INT 24h to it, so an empty floppy drive gives an error message, not an "Abort, Retry, Fail" prompt.
+  - Play queue: the music files of the folder where playback was started (replaced by playlists in Phase 5).
+  - Keys: DJGPP `getkey()` (INT 16h AH=10h) returns 100h + scan code when the BIOS reports AL=E0h. The z486 BIOS reports Enter in a form other than plain 0Dh, so Enter is accepted as 0Dh, 0Ah, 11Ch and 1E0h; unused keys show their code on the message line.
+  - Phase 5 will put the playlist in the right half; the now-playing panel then moves.
 
 ### 6.10 System resource restoration (`cleanup.c`)
 Saved at startup and restored by every exit path (atexit, SIGINT/Ctrl-Break via `__djgpp_set_ctrl_c(0)` plus our handler, fatal error, and DJGPP exception signals SIGSEGV/SIGFPE/SIGILL):
@@ -473,7 +482,7 @@ Cleanup is idempotent and guarded against re-entry. A hard CPU lock-up cannot be
 | **1. Engine MVP (CLI)** | `vgmplay-ng file.vgz`: header/GD3 parse, zlib in RAM, OPL detect/reset/silence, scheduler A, OPL2/OPL3/OPL1, loops with count, cleanup on all exits, instrumentation build | AC1 (A), AC3, AC7, AC8 in emulators; **first z486 measurements: R1, R2, R5** |
 | **2. Robustness & mapping** | Progressive decode, preload slot, dual OPL2, Y8950 FM, OPL3-on-OPL2 fallback, delay profiles, z486 probe, config file | AC4, AC5, AC6 on z486 |
 | **3. Timing refinement** | Scheduler B (if R3 allows), fade-out, pause via shadow, optional seek | AC1 (B) on all environments, or a documented decision to stay on A. *Result: decision to stay on A (§6.3); fade, pause and seek implemented.* |
-| **4. UI** | Text-mode framework, browser with incremental scan, now-playing, LFN detection/status | AC2 on z486 |
+| **4. UI** | Text-mode framework, browser with incremental scan, now-playing, LFN detection/status | AC2 on z486. *Implemented: see §6.9 notes.* |
 | **5. Playlists** | Editor, M3U load/save, relative resolve, 8.3 save option, shuffle/repeat, error skipping | AC9, M3U compatibility suite |
 | **6. Release** | Docs (install for FreeDOS and z486, config reference, licences), binary zip, performance report clearly marked as emulator or hardware | All ACs pass, with verification environment stated |
 
