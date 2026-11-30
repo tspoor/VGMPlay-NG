@@ -44,3 +44,20 @@ Interpretation:
 - **Port read:** 236 ns per `in` from 388h, including the loop around it. That is several times the 35–50 ns bus-cycle estimate from the RTL, but negligible for playback: a dense OPL tick of about 20 register writes (two `out`s each) costs roughly 10 µs. This is a status read with interrupts off, not IRQ latency, so **R1 stays open** until the Phase 1 instrumented ISR.
 - **PIT:** the 10 ms wait came in 5 clocks (about 4 µs) over the minimum, so the PIT runs at the expected rate relative to the CPU, and mode 2 is honoured and restored.
 - **LFN:** available on the current drive (a FAT32 drive). MISTERFS drives are still untested (R7).
+
+## Phase 1
+
+| Date | Environment | Build | Result | Notes |
+|---|---|---|---|---|
+| 2026-11-30 | Linux host | f7fe592-dirty | `make all test dist` pass. Unit tests incl. 50,000 mutated files under ASan/UBSan: no memory errors, every run terminates. Generated corpus: 20 checks against independent references pass. check486 gates A+B pass for both EXEs. | Gate B now skips switch jump tables (12 tables, 698 words). |
+| 2026-11-30 | **Emulator:** DOSBox-X 2024.03.01, profile opl3 (Nuked OPL), cycles fixed 60000 | f7fe592-dirty | `VGMPNG /DUMP` output **byte-identical** to the references for OPL2LOOP.VGM/.VGZ, OPL3.VGZ, OPL3.VGM with /HW:OPL2, OPL1.VGM and METRO.VGM. | Same interpreter code as live playback; the DOS build of it agrees with the host build and with the generator. |
+| 2026-11-30 | **Emulator:** DOSBox-X, opl3 | f7fe592-dirty | `VGMPNG /STATS /L:2 METRO.VGM`: music timeline 20.000 s, timer 20.000 s, RTC 20 s (±1). 88,058 ticks at divisor 271, 364 passed to the BIOS (= 88,058 × 271 / 65,536). ISR load 1.48 %. Entry latency < 5 µs for 99.98 % of ticks, max 13 µs. | AC1 (A) and the AC7 clock part in the emulator. Emulator timing says nothing about z486 latency (R1). |
+| 2026-11-30 | **Emulator:** DOSBox-X, opl3 | f7fe592-dirty | /HZ:18000 with OPL2 write delays: 3.271 s timeline = 3.271 s timer, ISR load 6.1 %. | Exercises PIT-timed write delays inside the ISR. |
+| 2026-11-30 | **Emulator:** DOSBox-X, opl3 | f7fe592-dirty | 12 malformed files + 1 missing file: each reports an error or plays what is valid, playback continues with the next file, exit code 1, no hang. | AC8 in the emulator. |
+| 2026-11-30 | **Emulator:** DOSBox-X, opl2 and none | f7fe592-dirty | OPL2 detected: OPL3 file plays bank 0, "24 port-1 writes dropped". No OPL: clear error, exit code 1. | |
+| 2026-11-30 | **Emulator:** DOSBox-X | f7fe592-dirty | VGMPROBE run after each VGMPNG run reports "PIT start: mode 3 (BIOS default)". | AC7 (PIT) in the emulator. |
+| — | **Emulator:** not tested | — | Esc / Q / N keys, Ctrl-C, Ctrl-Break, CPU-exception exit path (Esc and Ctrl-C since confirmed on z486). | Headless DOSBox-X has no keyboard input. To be tested interactively. |
+| 2026-11-30 | **MiSTer z486** (FreeDOS) | f7fe592-dirty | Esc and Ctrl-C during playback: work (user). Listening: `laama.vgz` (abstract64) sounds good; `moondr~1.vgz` (naruto) has **missing notes**. | Follow-up: with `/DELAY:OPL3` and `/DELAY:OPL2` it plays better (user), so writes are lost without delays (**R5 occurred**). Default on z486 changed to the OPL3 profile. METRO /STATS run still to do. Remaining differences judged by the user to come from the core's FPGA OPL3 (R4), not the player; overall the music "sounds pretty good". |
+| — | **MiSTer z486** | — | not yet tested | METRO.VGM with /STATS (R1, AC1). Disk activity during playback is not possible with the CLI player; deferred to Phase 2 (progressive loading) / Phase 4 (UI). |
+
+`/STATS` latency is measured from the PIT counter at ISR entry. An interrupt delayed by more than one tick period (227 µs at the default rate) cannot be seen this way; it shows up as the music timeline running behind the RTC.

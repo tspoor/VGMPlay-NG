@@ -5,14 +5,16 @@
 #define PIT_CH0   0x40
 #define PIT_CMD   0x43
 
-static int pit_mode2;
+static int      pit_mode2;
+static uint32_t pit_per = 65536;
 
-static void pit_program_ch0(uint8_t mode_bits)
+static void pit_program_ch0(uint8_t mode_bits, uint32_t divisor)
 {
     uint32_t f = irq_save();
     io_out8(PIT_CMD, (uint8_t)(0x30 | mode_bits));  /* ch0, lo/hi, mode, binary */
-    io_out8(PIT_CH0, 0x00);                         /* count 0 = 65536 */
-    io_out8(PIT_CH0, 0x00);
+    io_out8(PIT_CH0, (uint8_t)(divisor & 0xFF));    /* 65536 is written as 0 */
+    io_out8(PIT_CH0, (uint8_t)((divisor >> 8) & 0xFF));
+    pit_per = divisor;
     irq_restore(f);
 }
 
@@ -20,7 +22,15 @@ void pit_init(void)
 {
     if (pit_mode2)
         return;
-    pit_program_ch0(0x04);          /* mode 2 */
+    pit_program_ch0(0x04, 65536);   /* mode 2 */
+    pit_mode2 = 1;
+}
+
+void pit_set_divisor(uint32_t divisor)
+{
+    if (divisor < 2 || divisor > 65536)
+        divisor = 65536;
+    pit_program_ch0(0x04, divisor);
     pit_mode2 = 1;
 }
 
@@ -28,13 +38,18 @@ void pit_restore(void)
 {
     if (!pit_mode2)
         return;
-    pit_program_ch0(0x06);          /* mode 3, BIOS default */
+    pit_program_ch0(0x06, 65536);   /* mode 3, BIOS default */
     pit_mode2 = 0;
 }
 
 int pit_active(void)
 {
     return pit_mode2;
+}
+
+uint32_t pit_period(void)
+{
+    return pit_per;
 }
 
 int pit_ch0_mode(void)
@@ -58,6 +73,12 @@ uint16_t pit_read(void)
     return (uint16_t)(lo | (hi << 8));
 }
 
+uint32_t pit_elapsed_p(uint16_t start, uint16_t now)
+{
+    uint32_t s = start ? start : 65536, n = now ? now : 65536;
+    return s >= n ? s - n : s + pit_per - n;
+}
+
 void pit_delay(uint32_t clocks)
 {
     uint16_t last = pit_read();
@@ -65,7 +86,7 @@ void pit_delay(uint32_t clocks)
 
     while (acc < clocks) {
         uint16_t now = pit_read();
-        acc += pit_elapsed(last, now);
+        acc += pit_elapsed_p(last, now);
         last = now;
     }
 }

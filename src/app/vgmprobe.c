@@ -156,6 +156,11 @@ int main(int argc, char **argv)
     if (do_z486)
         report_z486();
 
+    /* State left by the previous program: used as a post-exit check (AC7). */
+    rc = pit_ch0_mode();
+    printf("PIT start  : mode %d (%s)\n", rc,
+           (rc & 3) == 3 ? "BIOS default" : "NOT the BIOS default");
+
     pit_init();
     if (do_opl)
         report_opl(base);

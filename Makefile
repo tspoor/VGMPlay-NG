@@ -1,7 +1,7 @@
 # VGMPlay-NG build
 #
-#   make              DOS build (build/dos/VGMPROBE.EXE) + post-486 opcode check
-#   make test         host unit tests (native cc)
+#   make              DOS build (build/dos/VGMPNG.EXE, VGMPROBE.EXE) + post-486 opcode check
+#   make test         host unit tests + generated-corpus reference check (native cc)
 #   make dist         binary distribution zip in dist/
 #   make deps         fetch and verify pinned dependencies (deps.lock)
 #   make clean
@@ -33,31 +33,45 @@ WARN         := -Wall -Wextra -Wno-unused-parameter
 COMMON       := -std=gnu99 -O2 -fno-strict-aliasing -Isrc -I$(ZLIB_DIR) \
                 -DVGM_BUILD_ID=\"$(BUILD_ID)\"
 DOS_CFLAGS   := $(COMMON) $(WARN) -march=i486 -mtune=i486
-DOS_LDFLAGS  := -Wl,-Map,build/dos/VGMPROBE.MAP
+# Code that runs inside the timer ISR must never touch x87/SSE state.
+ISR_CFLAGS   := -mgeneral-regs-only
 HOST_CFLAGS  := $(COMMON) $(WARN) -g -fsanitize=address,undefined -fno-omit-frame-pointer
 ZLIB_CFLAGS  := -O2 -I$(ZLIB_DIR)
 
 # Sources
-CORE_SRC     := src/core/timebase.c src/core/gzcheck.c
-DOS_SRC      := $(CORE_SRC) src/sys/pit.c src/sys/cpu.c src/sys/lfn.c src/sys/z486.c \
-                src/dev/opl_detect.c src/app/vgmprobe.c
-TEST_SRC     := tests/host/test_main.c tests/host/test_timebase.c tests/host/test_gzcheck.c
+CORE_SRC     := src/core/timebase.c src/core/gzcheck.c src/core/vgmhdr.c src/core/gd3.c \
+                src/core/vgmexec.c src/core/vgmload.c src/core/vgmdump.c
+SYS_SRC      := src/sys/pit.c src/sys/cpu.c src/sys/lfn.c src/sys/z486.c src/sys/timer.c \
+                src/dev/opl_detect.c src/dev/opl.c
+ISR_SRC      := src/core/vgmexec.c src/core/timebase.c src/sys/pit.c src/sys/timer.c src/dev/opl.c
+TEST_SRC     := tests/host/test_main.c tests/host/test_timebase.c tests/host/test_gzcheck.c \
+                tests/host/test_vgm.c
 
-DOS_OBJ      := $(patsubst %.c,build/dos/%.o,$(DOS_SRC)) \
-                $(patsubst %,build/dos/zlib/%.o,$(ZLIB_MODS))
-HOST_OBJ     := $(patsubst %.c,build/host/%.o,$(CORE_SRC) $(TEST_SRC)) \
-                $(patsubst %,build/host/zlib/%.o,$(ZLIB_MODS))
+ZLIB_DOS_OBJ := $(patsubst %,build/dos/zlib/%.o,$(ZLIB_MODS))
+ZLIB_HOST_OBJ:= $(patsubst %,build/host/zlib/%.o,$(ZLIB_MODS))
+LIB_DOS_OBJ  := $(patsubst %.c,build/dos/%.o,$(CORE_SRC) $(SYS_SRC)) $(ZLIB_DOS_OBJ)
+LIB_HOST_OBJ := $(patsubst %.c,build/host/%.o,$(CORE_SRC)) $(ZLIB_HOST_OBJ)
+TEST_OBJ     := $(patsubst %.c,build/host/%.o,$(TEST_SRC))
+DOS_OBJ      := $(LIB_DOS_OBJ) build/dos/src/app/vgmprobe.o build/dos/src/app/vgmpng.o
+HOST_OBJ     := $(LIB_HOST_OBJ) $(TEST_OBJ) \
+                build/host/tests/tools/vgmgen.o build/host/tests/tools/vgmdump.o
 
 PROBE        := build/dos/VGMPROBE.EXE
+PLAYER       := build/dos/VGMPNG.EXE
 PROBE_DIST   := build/dos/dist/VGMPROBE.EXE
+PLAYER_DIST  := build/dos/dist/VGMPNG.EXE
 HOST_TEST    := build/host/run_tests
+HOST_GEN     := build/host/vgmgen
+HOST_DUMP    := build/host/vgmdump
+CORPUS       := build/corpus
+CORPUS_STAMP := $(CORPUS)/.generated
 
-.PHONY: all dos test check486 check486-selftest dist deps clean distclean
+.PHONY: all dos test corpus check486 check486-selftest dist deps clean distclean
 .SUFFIXES:
 
 all: dos check486
 
-dos: $(PROBE)
+dos: $(PROBE) $(PLAYER)
 
 deps:
 	tools/fetch-deps.sh zlib-$(ZLIB_VER).tar.gz csdpmi7b.zip
@@ -78,7 +92,7 @@ DOS_ASM      := $(DOS_OBJ:.o=.s)
 
 build/dos/%.s: %.c $(ZLIB_STAMP)
 	@mkdir -p $(dir $@)
-	$(DOS_CC) $(DOS_CFLAGS) -MMD -MP -MT $@ -S $< -o $@
+	$(DOS_CC) $(DOS_CFLAGS) $(if $(filter $<,$(ISR_SRC)),$(ISR_CFLAGS)) -MMD -MP -MT $@ -S $< -o $@
 
 build/dos/zlib/%.s: $(ZLIB_STAMP)
 	@mkdir -p $(dir $@)
@@ -87,15 +101,19 @@ build/dos/zlib/%.s: $(ZLIB_STAMP)
 build/dos/%.o: build/dos/%.s
 	$(DOS_CC) -c $< -o $@
 
-$(PROBE): $(DOS_OBJ)
-	$(DOS_CC) $(DOS_LDFLAGS) -o $@ $(DOS_OBJ)
+$(PROBE): $(LIB_DOS_OBJ) build/dos/src/app/vgmprobe.o
+	$(DOS_CC) -Wl,-Map,$(@:.EXE=.MAP) -o $@ $^
 
-$(PROBE_DIST): $(PROBE)
+$(PLAYER): $(LIB_DOS_OBJ) build/dos/src/app/vgmpng.o
+	$(DOS_CC) -Wl,-Map,$(@:.EXE=.MAP) -o $@ $^
+
+build/dos/dist/%.EXE: build/dos/%.EXE
 	@mkdir -p $(dir $@)
 	$(DOS_STRIP) -o $@ $<
 
-check486: $(PROBE) check486-selftest
+check486: $(PROBE) $(PLAYER) check486-selftest
 	tools/check486.sh $(DOS_OBJDUMP) $(PROBE) tools/check486.allow $(DOS_ASM)
+	tools/check486.sh $(DOS_OBJDUMP) $(PLAYER) tools/check486.allow
 
 # The checker must reject a program with known post-486 instructions, in both gates.
 check486-selftest:
@@ -124,11 +142,28 @@ build/host/zlib/%.o: $(ZLIB_STAMP)
 	@mkdir -p $(dir $@)
 	$(HOST_CC) $(ZLIB_CFLAGS) -c $(ZLIB_DIR)/$*.c -o $@
 
-$(HOST_TEST): $(HOST_OBJ)
-	$(HOST_CC) $(HOST_CFLAGS) -o $@ $(HOST_OBJ)
+$(HOST_TEST): $(LIB_HOST_OBJ) $(TEST_OBJ)
+	$(HOST_CC) $(HOST_CFLAGS) -o $@ $^
 
-test: $(HOST_TEST)
+$(HOST_GEN): build/host/tests/tools/vgmgen.o
+	$(HOST_CC) $(HOST_CFLAGS) -o $@ $^
+
+$(HOST_DUMP): $(LIB_HOST_OBJ) build/host/tests/tools/vgmdump.o
+	$(HOST_CC) $(HOST_CFLAGS) -o $@ $^
+
+# Synthetic corpus with independent reference streams (tests/tools/vgmgen.c).
+# The generator overwrites every file it owns on each run.
+$(CORPUS_STAMP): $(HOST_GEN)
+	mkdir -p $(CORPUS)
+	$(HOST_GEN) $(CORPUS)
+	for f in opl2loop opl3; do gzip -n -9 -c $(CORPUS)/$$f.vgm > $(CORPUS)/$$f.vgz; done
+	touch $@
+
+corpus: $(CORPUS_STAMP)
+
+test: $(HOST_TEST) $(HOST_DUMP) $(CORPUS_STAMP)
 	$(HOST_TEST)
+	tools/check-corpus.sh $(HOST_DUMP) $(CORPUS)
 
 # --- Distribution ------------------------------------------------------------
 DIST_NAME    := vgmpng-$(BUILD_ID)
@@ -140,10 +175,13 @@ $(CWS_DIR)/bin/CWSDPMI.EXE: $(CWS_ZIP)
 	unzip -q $(CWS_ZIP) -d $(CWS_DIR)
 	touch $@
 
-dist: $(PROBE_DIST) check486 $(CWS_DIR)/bin/CWSDPMI.EXE
+dist: $(PROBE_DIST) $(PLAYER_DIST) check486 $(CWS_DIR)/bin/CWSDPMI.EXE $(CORPUS_STAMP)
 	rm -rf $(DIST_STAGE)
-	mkdir -p $(DIST_STAGE) dist
+	mkdir -p $(DIST_STAGE)/TESTS dist
+	cp $(PLAYER_DIST) $(DIST_STAGE)/VGMPNG.EXE
 	cp $(PROBE_DIST) $(DIST_STAGE)/VGMPROBE.EXE
+	cd $(CORPUS) && for f in *.vgm *.vgz; do cp $$f ../../$(DIST_STAGE)/TESTS/$$(echo $$f | tr a-z A-Z); done
+	cd $(CORPUS) && for f in *.ref *.r2 EXPECT.TXT; do sed 's/$$/\r/' $$f > ../../$(DIST_STAGE)/TESTS/$$(echo $$f | tr a-z A-Z); done
 	cp $(CWS_DIR)/bin/CWSDPMI.EXE $(DIST_STAGE)/CWSDPMI.EXE
 	cp $(CWS_DIR)/bin/cwsdpmi.doc $(DIST_STAGE)/CWSDPMI.DOC
 	sed 's/$$/\r/' LICENSE > $(DIST_STAGE)/LICENSE.TXT

@@ -16,7 +16,9 @@
 #     .text, so the sweep also "decodes" data. Hits inside symbols listed as
 #     "data:<symbol>" in the allowlist are ignored. Every entry must be checked
 #     manually against the library source as a constant table and justified in a
-#     comment. Hits elsewhere fail the check and must be investigated.
+#     comment. Switch jump tables (also in .text) are found from their indirect
+#     "jmp *TABLE(,%reg,4)" and skipped. Hits elsewhere fail the check and must
+#     be investigated.
 set -eu
 
 OBJDUMP=$1
@@ -53,7 +55,9 @@ for s in "$@"; do
             }
         }' "$s" >> "$TMP/hits_a"
 done
-if [ -s "$TMP/hits_a" ]; then
+if [ $# -eq 0 ]; then
+    echo "check486: gate A skipped (no assembly files given)"
+elif [ -s "$TMP/hits_a" ]; then
     echo "check486: FAIL (gate A) - post-486 instructions in compiled sources:" >&2
     cat "$TMP/hits_a" >&2
     STATUS=1
@@ -65,11 +69,49 @@ fi
 sed -e 's/#.*//' "$ALLOW" | awk '/^data:/ { sub(/^data:/, ""); print $1 }' > "$TMP/datasyms"
 
 "$OBJDUMP" -d --no-show-raw-insn "$EXE" > "$TMP/dis"
-awk -v bad="^$BAD\$" -v dsf="$TMP/datasyms" '
-    BEGIN { while ((getline s < dsf) > 0) if (s != "") data[s] = 1 }
+"$OBJDUMP" -s -j .text "$EXE" > "$TMP/hex"
+TEXT=$("$OBJDUMP" -h "$EXE" | awk '$2 == ".text" { print $3, $4 }')
+
+# Jump tables: GCC emits "jmp *TABLE(,%reg,4)" with TABLE inside .text. The table
+# runs for as many 32-bit words as hold addresses inside .text; those bytes are
+# data and are skipped. This does not depend on how the addresses happen to decode.
+awk -v bad="^$BAD\$" -v dsf="$TMP/datasyms" -v text="$TEXT" '
+    function hex(s,    i, c, v) {
+        v = 0; s = tolower(s)
+        for (i = 1; i <= length(s); i++) { c = index("0123456789abcdef", substr(s, i, 1)); v = v * 16 + c - 1 }
+        return v
+    }
+    function word(a) { return b[a] + 256 * (b[a + 1] + 256 * (b[a + 2] + 256 * b[a + 3])) }
+    BEGIN {
+        while ((getline s < dsf) > 0) if (s != "") data[s] = 1
+        split(text, t, " "); tsize = hex(t[1]); tlo = hex(t[2]); thi = tlo + tsize
+    }
+    FILENAME ~ /hex$/ {
+        if ($0 !~ /^ [0-9a-f]+ /) next
+        line = substr($0, 2); a = hex(substr(line, 1, index(line, " ") - 1))
+        line = substr(line, index(line, " ") + 1); line = substr(line, 1, index(line "  ", "  ") - 1)
+        gsub(/ /, "", line)
+        for (i = 1; i < length(line); i += 2) b[a++] = hex(substr(line, i, 2))
+        next
+    }
+    FILENAME ~ /dis$/ && pass == 0 {
+        if (match($0, /jmp +\*0x[0-9a-f]+\(,%e[a-z][a-z],4\)/)) {
+            s = substr($0, RSTART, RLENGTH); sub(/.*\*0x/, "", s); sub(/\(.*/, "", s)
+            ta = hex(s)
+            if (ta >= tlo && ta < thi && !(ta in tstart)) {
+                n = 0
+                while ((ta + 4 * n + 3) in b) { v = word(ta + 4 * n); if (v < tlo || v >= thi) break; n++ }
+                tstart[ta] = ta + 4 * n; ntab++; nwords += n
+            }
+        }
+        next
+    }
     /^[0-9a-f]+ <.*>:$/ { fn = $2; gsub(/[<>:]/, "", fn); seen[fn] = 1; next }
     /^ *[0-9a-f]+:\t/ {
         if (fn in data) next
+        a = $1; sub(/:$/, "", a); a = hex(a)
+        if (a in tstart) tend = tstart[a]
+        if (a < tend) next
         split($0, p, "\t"); ins = p[2]; split(ins, w, " ");
         m = w[1];
         if (m ~ /^(rep|repz|repnz|lock|data16|addr16|cs|ds|es|ss|fs|gs)$/) m = w[2];
@@ -78,12 +120,15 @@ awk -v bad="^$BAD\$" -v dsf="$TMP/datasyms" '
     END {
         for (s in data) if (!(s in seen))
             print "check486: note - allowlisted symbol " s " not in binary (stale entry?)" > "/dev/stderr"
-    }' "$TMP/dis" > "$TMP/hits_b"
+        print ntab + 0, nwords + 0 > "/dev/stderr"
+    }' "$TMP/hex" "$TMP/dis" pass=1 "$TMP/dis" > "$TMP/hits_b" 2> "$TMP/notes_b"
+grep -v '^[0-9]* [0-9]*$' "$TMP/notes_b" >&2 || true
+TABS=$(grep '^[0-9]* [0-9]*$' "$TMP/notes_b")
 if [ -s "$TMP/hits_b" ]; then
     echo "check486: FAIL (gate B) - post-486 instructions in $EXE:" >&2
     sort "$TMP/hits_b" | uniq -c | sort -rn >&2
     STATUS=1
 else
-    echo "check486: gate B OK - $EXE linear sweep clean ($(wc -l < "$TMP/datasyms") allowlisted data symbols)"
+    echo "check486: gate B OK - $EXE linear sweep clean ($(wc -l < "$TMP/datasyms") allowlisted data symbols, ${TABS%% *} jump tables / ${TABS##* } words skipped)"
 fi
 exit $STATUS

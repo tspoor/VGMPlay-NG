@@ -115,7 +115,7 @@ Source: `nand2mario/z486_MiSTer` HEAD c1b99f3 (2026-10-25). The README states ro
 - Host interface (`host_if.sv`):
   - Every I/O write goes into a **64-entry asynchronous FIFO** (`LGFIFO(6)`), and one entry is drained per 24.576 MHz clock.
   - The FIFO's `o_wr_full` output is **unconnected**, so in theory writes could be lost if the FIFO overflowed. The CPU cannot sustain more than ~24 M OUTs/s, so in practice it will not overflow [A].
-  - **No software write delays are required** for correctness on z486.
+  - The RTL reading suggested that **no software write delays are required** on z486. **This is wrong in practice:** on the core, dense music loses notes without delays and plays correctly with the OPL3 (≈0.84 µs) or OPL2 profile (verified 2026-11-30, see R5). The likely cause is a slower write path inside or behind the FIFO than this reading assumed; it was not investigated further.
 - **NEW-bit aliasing** is implemented: with NEW=0, port A1 aliases bank 0 except for register 105h (`host_if.sv`, address write branch).
 - **Detection hack** (`trick_sw_detection.sv`): after timer 1 is started, a number of status reads force a timer overflow. This lets "read N times" detection loops pass even on a fast CPU. Our detection will wait using the PIT, so it works whether or not the hack is present.
 
@@ -319,7 +319,7 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
 - **Ports:** configurable base (default 388h). Bank 1 is at base+2.
 - **Detection:** the classic timer-1 overflow test, with the wait measured with the PIT (≥ 100 µs). This is followed by the status `& 06h` test for OPL3, and the z486 signature probe (§3.5). OPL2 mode on the OSD is reported as such.
 - **Write delay profiles**, configurable, all PIT-calibrated busy-waits; the latched PIT counter gives 0.84 µs resolution:
-  - `z486`: 0 / 0
+  - `z486`: same as `opl3` (zero delay loses writes, R5)
   - `opl3`: ~0.3 µs / ~0.3 µs
   - `opl2`: 3.3 µs / 23 µs
   - `custom`
@@ -396,8 +396,8 @@ Cleanup is idempotent and guarded against re-entry. A hard CPU lock-up cannot be
 | R1 | Worst-case IRQ0 latency on z486 during IDE (HPS-backed) and MISTERFS I/O is unknown. | Measure with an instrumented build: latch the PIT in the ISR, histogram the lateness. Phase 0 data point: one status read from 388h takes about 236 ns on z486. If the latency is large, the timeline still catches up without drift. |
 | R2 | DPMI reflection overhead and behaviour under JEMM/EMM386 (V86 mode) versus a clean boot. | Benchmark CWSDPMI, CWSDPR0 and HDPMI32, each with and without EMM386. Document the recommended config. |
 | R3 | Emulator differences in PIT mode-2 reload (scheduler B). | Keep scheduler A as the default until B is verified on DOSBox-X, 86Box and z486. |
-| R4 | OPL3 FPGA sounds different from a real YMF262 (envelope/rhythm details). | Out of our control. Compare against Nuked-OPL3 renders and report upstream. |
-| R5 | The OPL FIFO has no full flag (`o_wr_full` unconnected). | In theory, writes could be lost. Add a stress test (back-to-back writes, then read back via a known effect). |
+| R4 | OPL3 FPGA sounds different from a real YMF262 (envelope/rhythm details). | Out of our control. Compare against Nuked-OPL3 renders and report upstream. Phase 1 on z486: small audible differences remain with correct write delays; the user attributes them to the FPGA OPL3 (by ear, not yet compared against a render). |
+| R5 | The OPL FIFO has no full flag (`o_wr_full` unconnected). | **Occurred (Phase 1, z486):** `/DELAY:NONE` lost notes in a dense track; `/DELAY:OPL3` and `/DELAY:OPL2` fixed it. The z486 default is now the OPL3 profile. Open: whether that is the minimum safe delay (a finer `/DELAY` setting could measure it). |
 | R6 | Incomplete x87 on z486 versus DJGPP's startup FPU probe. | **Resolved (Phase 0):** VGMPROBE starts and runs on z486, and the FPU is reported present (docs/VERIFICATION.md). |
 | R7 | LFN on MISTERFS redirector drives. | Test. Fall back to 8.3 automatically. LFN on a FAT32 drive verified on z486 (Phase 0). |
 | R8 | Licensing of the z486 core repo (no LICENSE file) is irrelevant to the player, but **no RTL code may be copied**. | Noted. |

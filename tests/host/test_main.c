@@ -7,10 +7,12 @@ int test_checks;
 
 void test_timebase(void);
 void test_gzcheck(void);
+void test_vgm(void);
 
 static const struct { const char *name; test_fn fn; } tests[] = {
     { "timebase", test_timebase },
     { "gzcheck",  test_gzcheck  },
+    { "vgm",      test_vgm      },
 };
 
 int main(void)

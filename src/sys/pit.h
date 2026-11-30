@@ -5,8 +5,9 @@
  * decrements by two, which makes elapsed-time reads ambiguous. pit_init()
  * switches channel 0 to mode 2 (rate generator) with the same 65536 divisor.
  * The IRQ0 rate stays at 18.2 Hz, and the counter then decrements by exactly
- * one per PIT clock. pit_restore() puts mode 3 back. Both may be called more
- * than once.
+ * one per PIT clock. pit_set_divisor() changes the mode-2 period for the
+ * playback timer. pit_restore() puts mode 3 with divisor 65536 back. All of
+ * them may be called more than once.
  */
 #ifndef VGM_SYS_PIT_H
 #define VGM_SYS_PIT_H
@@ -16,6 +17,10 @@
 void     pit_init(void);
 void     pit_restore(void);
 int      pit_active(void);
+/* Mode 2 with the given divisor (2..65536; 65536 is written as 0). */
+void     pit_set_divisor(uint32_t divisor);
+/* Current mode-2 period in PIT clocks (65536 after pit_init()). */
+uint32_t pit_period(void);
 /* Current channel 0 mode (0..7) via the 8254 read-back command. */
 int      pit_ch0_mode(void);
 
@@ -23,11 +28,16 @@ int      pit_ch0_mode(void);
 uint16_t pit_read(void);
 
 /* Busy-wait for at least 'clocks' PIT clocks (1 clock = 0.838 us).
- * Requires pit_init(). Interrupts may stay enabled; elapsed time is measured, not
- * counted, so the wait is correct even if an interrupt intervenes. */
+ * Requires mode 2 (pit_init() or pit_set_divisor()). Interrupts may stay
+ * enabled; elapsed time is measured, not counted, so the wait is correct even
+ * if an interrupt intervenes. Safe to call from the timer ISR. */
 void     pit_delay(uint32_t clocks);
 
-/* Elapsed-time stopwatch for intervals up to ~54.9 ms (65535 clocks). */
+/* Elapsed clocks between two reads, for intervals shorter than one period.
+ * The mode-2 counter runs from the period down to 1, then reloads. */
+uint32_t pit_elapsed_p(uint16_t start, uint16_t now);
+
+/* Elapsed-time stopwatch for the 65536 period (intervals up to ~54.9 ms). */
 static inline uint16_t pit_elapsed(uint16_t start, uint16_t now)
 {
     return (uint16_t)(start - now);
