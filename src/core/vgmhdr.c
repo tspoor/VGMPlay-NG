@@ -108,24 +108,31 @@ vgm_err_t vgm_parse_header(const uint8_t *buf, uint32_t size, vgm_header_t *h)
         if (field32(buf, hdr_end, o) & CLK_MASK)
             h->flags |= VGM_F_OTHER_CHIPS;
     }
-    if (h->clk_y8950 & CLK_MASK)
-        h->flags |= VGM_F_Y8950;
-
-    /* Prefer the most capable OPL declared. */
-    if (h->clk_ymf262 & CLK_MASK) {
-        h->chip = VGM_CHIP_YMF262;
-        h->chip_clock = h->clk_ymf262 & CLK_MASK;
-        if (h->clk_ymf262 & CLK_DUAL) h->flags |= VGM_F_DUAL_OPL;
-    } else if (h->clk_ym3812 & CLK_MASK) {
-        h->chip = VGM_CHIP_YM3812;
-        h->chip_clock = h->clk_ym3812 & CLK_MASK;
-        if (h->clk_ym3812 & CLK_DUAL) h->flags |= VGM_F_DUAL_OPL;
-    } else if (h->clk_ym3526 & CLK_MASK) {
-        h->chip = VGM_CHIP_YM3526;
-        h->chip_clock = h->clk_ym3526 & CLK_MASK;
-        if (h->clk_ym3526 & CLK_DUAL) h->flags |= VGM_F_DUAL_OPL;
-    } else {
-        return VGM_E_NO_CHIP;
+    /* Prefer the most capable OPL declared; any other OPL type is ignored. */
+    {
+        static const struct { uint8_t chip; uint8_t ofs; } pref[4] = {
+            { VGM_CHIP_YMF262, 0x5C }, { VGM_CHIP_YM3812, 0x50 },
+            { VGM_CHIP_YM3526, 0x54 }, { VGM_CHIP_Y8950, 0x58 }
+        };
+        uint32_t clk = 0;
+        for (i = 0; i < 4; i++) {
+            uint32_t c = field32(buf, hdr_end, pref[i].ofs);
+            if (h->version < 0x151 || !(c & CLK_MASK))
+                continue;
+            if (h->chip == VGM_CHIP_NONE) {
+                h->chip = (vgm_chip_t)pref[i].chip;
+                clk = c;
+            } else {
+                h->flags |= VGM_F_OTHER_CHIPS;
+            }
+        }
+        if (h->chip == VGM_CHIP_NONE)
+            return VGM_E_NO_CHIP;
+        h->chip_clock = clk & CLK_MASK;
+        if (clk & CLK_DUAL)
+            h->flags |= VGM_F_DUAL_OPL;
+        if (h->chip == VGM_CHIP_Y8950)
+            h->flags |= VGM_F_Y8950_ADPCM;
     }
     return VGM_OK;
 }
@@ -137,7 +144,7 @@ const char *vgm_err_str(vgm_err_t e)
     case VGM_E_SHORT:     return "file too short for a VGM header";
     case VGM_E_MAGIC:     return "not a VGM file";
     case VGM_E_DATA_OFS:  return "invalid data offset";
-    case VGM_E_NO_CHIP:   return "no OPL chip (YM3526/YM3812/YMF262) in this VGM";
+    case VGM_E_NO_CHIP:   return "no OPL chip (YM3526/YM3812/Y8950/YMF262) in this VGM";
     }
     return "unknown error";
 }
@@ -148,6 +155,7 @@ const char *vgm_chip_name(vgm_chip_t c)
     case VGM_CHIP_YM3526: return "YM3526 (OPL)";
     case VGM_CHIP_YM3812: return "YM3812 (OPL2)";
     case VGM_CHIP_YMF262: return "YMF262 (OPL3)";
+    case VGM_CHIP_Y8950:  return "Y8950 (MSX-AUDIO)";
     default:              return "none";
     }
 }

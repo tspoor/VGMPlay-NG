@@ -28,19 +28,20 @@ static void build_len_table(uint8_t *len, uint32_t version)
 }
 
 void vgm_exec_init(vgm_exec_t *e, const uint8_t *buf, const vgm_header_t *h,
-                   uint32_t loops, int hw_opl3, vgm_write_fn write, void *ctx)
+                   uint32_t loops, uint32_t avail, vgm_write_fn write, void *ctx)
 {
     memset(e, 0, sizeof(*e));
     e->buf = buf;
     e->pos = h->data_start;
     e->eof = h->eof;
+    e->avail = avail < h->eof ? avail : h->eof;
     e->loop_ofs = h->loop_offset;
     e->loop_target = loops;
     e->loop_pass = 1;
     e->write = write;
     e->ctx = ctx;
     e->chip = (uint8_t)h->chip;
-    e->drop_bank1 = (h->chip == VGM_CHIP_YMF262 && !hw_opl3);
+    e->dual = (h->flags & VGM_F_DUAL_OPL) != 0;
     e->state = VGM_RUNNING;
     build_len_table(e->len, h->version);
 }
@@ -50,7 +51,7 @@ static void fail(vgm_exec_t *e, vgm_xerr_t x)
     e->state = VGM_FAILED;
     e->xerr = (uint8_t)x;
     e->err_pos = e->pos;
-    e->err_opcode = (e->pos < e->eof) ? e->buf[e->pos] : 0;
+    e->err_opcode = (e->pos < e->avail) ? e->buf[e->pos] : 0;
 }
 
 /* End of data (0x66 or the EOF offset): loop or stop. Returns 1 to continue. */
@@ -79,12 +80,36 @@ static uint32_t waited(vgm_exec_t *e, uint32_t n)
     return n;
 }
 
+/* Which chip a write command addresses: VGM_CHIP_* in the low byte, bank in
+ * bit 8, second chip in bit 9. 0 for anything that is not an OPL write. */
+static unsigned opl_cmd(uint8_t op)
+{
+    unsigned second = (op & 0xF0) == 0xA0 ? 0x200 : 0;
+    switch (op & 0x0F) {
+    case 0x0A: return second | VGM_CHIP_YM3812;
+    case 0x0B: return second | VGM_CHIP_YM3526;
+    case 0x0C: return second | VGM_CHIP_Y8950;
+    case 0x0E: return second | VGM_CHIP_YMF262;
+    case 0x0F: return second | 0x100 | VGM_CHIP_YMF262;
+    }
+    return 0;
+}
+
 uint32_t vgm_exec_run(vgm_exec_t *e, uint32_t max_cmds)
 {
     const uint8_t *b = e->buf;
+    uint32_t avail = e->avail;          /* one snapshot per call */
 
+    e->stalled = 0;
     if (e->state != VGM_RUNNING)
         return 0;
+
+/* Make sure n bytes at pos are present: fail if the file ends first, stall
+ * if they are not loaded yet. */
+#define NEED(n) do { \
+        if (e->eof - pos < (n)) { fail(e, VGM_X_TRUNCATED); return 0; } \
+        if (avail - pos < (n)) { e->stalled = 1; e->underruns++; return 0; } \
+    } while (0)
 
     while (max_cmds--) {
         uint32_t pos = e->pos, n;
@@ -95,32 +120,29 @@ uint32_t vgm_exec_run(vgm_exec_t *e, uint32_t max_cmds)
                 return 0;
             continue;
         }
+        NEED(1);
         op = b[pos];
         e->cmds++;
 
-        switch (op) {
-        case 0x5A: case 0x5B: case 0x5E: case 0x5F:
-            if (e->eof - pos < 3) { fail(e, VGM_X_TRUNCATED); return 0; }
-            if ((op == 0x5A && e->chip == VGM_CHIP_YM3812) ||
-                (op == 0x5B && e->chip == VGM_CHIP_YM3526) ||
-                (op == 0x5E && e->chip == VGM_CHIP_YMF262)) {
-                e->write(e->ctx, 0, b[pos + 1], b[pos + 2]);
-                e->writes++;
-            } else if (op == 0x5F && e->chip == VGM_CHIP_YMF262) {
-                if (e->drop_bank1) {
-                    e->dropped++;
-                } else {
-                    e->write(e->ctx, 1, b[pos + 1], b[pos + 2]);
+        if ((op & 0xF0) == 0x50 || (op & 0xF0) == 0xA0) {
+            unsigned c = opl_cmd(op);         /* 0x5A-0x5F / 0xAA-0xAF except 0x5D/0xAD */
+            if (c) {
+                NEED(3);
+                if ((c & 0xFF) == e->chip && (!(c & 0x200) || e->dual)) {
+                    e->write(e->ctx, (uint8_t)(((c >> 8) & 1) | ((c >> 8) & 2)),
+                             b[pos + 1], b[pos + 2]);
                     e->writes++;
+                } else {
+                    e->skipped++;
                 }
-            } else {
-                e->skipped++;
+                e->pos = pos + 3;
+                continue;
             }
-            e->pos = pos + 3;
-            break;
+        }
 
+        switch (op) {
         case 0x61:
-            if (e->eof - pos < 3) { fail(e, VGM_X_TRUNCATED); return 0; }
+            NEED(3);
             e->pos = pos + 3;
             n = (uint32_t)b[pos + 1] | ((uint32_t)b[pos + 2] << 8);
             if (n)
@@ -145,10 +167,12 @@ uint32_t vgm_exec_run(vgm_exec_t *e, uint32_t max_cmds)
             /* 0x67 0x66 tt ss ss ss ss <data>. The size may be huge in a
              * damaged file: compare against the remaining bytes, never add. */
             uint32_t size;
-            if (e->eof - pos < 7 || b[pos + 1] != 0x66) { fail(e, VGM_X_TRUNCATED); return 0; }
+            NEED(7);
+            if (b[pos + 1] != 0x66) { fail(e, VGM_X_TRUNCATED); return 0; }
             size = ((uint32_t)b[pos + 3] | ((uint32_t)b[pos + 4] << 8) |
                     ((uint32_t)b[pos + 5] << 16) | ((uint32_t)b[pos + 6] << 24)) & 0x7FFFFFFFUL;
             if (size > e->eof - pos - 7) { fail(e, VGM_X_TRUNCATED); return 0; }
+            NEED(7 + size);
             e->pos = pos + 7 + size;
             e->skipped++;
             break;
@@ -168,12 +192,13 @@ uint32_t vgm_exec_run(vgm_exec_t *e, uint32_t max_cmds)
             }
             n = e->len[op];
             if (n == 0) { fail(e, VGM_X_OPCODE); return 0; }
-            if (e->eof - pos < n) { fail(e, VGM_X_TRUNCATED); return 0; }
+            NEED(n);
             e->pos = pos + n;
             e->skipped++;
             break;
         }
     }
+#undef NEED
     return 0;
 }
 

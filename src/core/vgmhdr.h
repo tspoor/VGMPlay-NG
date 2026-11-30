@@ -17,7 +17,8 @@ typedef enum {
     VGM_CHIP_NONE   = 0,
     VGM_CHIP_YM3526 = 1,    /* OPL   */
     VGM_CHIP_YM3812 = 2,    /* OPL2  */
-    VGM_CHIP_YMF262 = 3     /* OPL3  */
+    VGM_CHIP_YMF262 = 3,    /* OPL3  */
+    VGM_CHIP_Y8950  = 4     /* MSX-AUDIO: OPL + ADPCM (FM part only) */
 } vgm_chip_t;
 
 typedef enum {
@@ -30,8 +31,8 @@ typedef enum {
 
 /* Bits for vgm_header_t.flags */
 #define VGM_F_DUAL_OPL      0x01    /* selected chip has the dual-chip bit set */
-#define VGM_F_OTHER_CHIPS   0x02    /* header declares non-OPL chips (ignored) */
-#define VGM_F_Y8950         0x04    /* Y8950 declared (not supported in Phase 1) */
+#define VGM_F_OTHER_CHIPS   0x02    /* header declares other chips (ignored), incl. a second OPL type */
+#define VGM_F_Y8950_ADPCM   0x04    /* Y8950 selected: its ADPCM part is not played */
 #define VGM_F_BAD_LOOP      0x08    /* loop offset invalid or zero-length: loop ignored */
 #define VGM_F_BAD_GD3       0x10    /* GD3 offset outside the file: ignored */
 #define VGM_F_BAD_EOF       0x20    /* EOF offset outside the file: clamped */

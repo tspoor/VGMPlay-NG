@@ -245,6 +245,7 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
    - Playback may begin as soon as the header plus a safety margin are valid.
    - If the ISR reaches `valid_len`, it **pauses the timeline** rather than skipping, and counts an underrun. That should only happen if decompression is slower than real time [A: zlib inflate on a 486-66 is estimated at ≥ 2 MB/s, versus OPL VGM data rates of a few KB/s].
 3. **Preload.** While the current track plays, the loader fills a second "next track" slot, so track changes are gapless apart from the deliberate OPL reset.
+   - *Implemented in Phase 2:* the buffer is allocated once at its final size (file size, or the gzip ISIZE trailer), so it never moves while the ISR reads it; a VGZ whose real size differs from ISIZE is rejected. Playback starts at data start + 64 KB. A track is fully loaded before the next one is preloaded.
 4. **Loops.** Loops are a pointer reset inside RAM. There is no seeking and no DOS access.
 5. **Memory budget.** Worst-case resident memory is two track slots plus playlist and directory caches.
    - Typical OPL VGMs are 50 KB–2 MB uncompressed [A, to be surveyed on a test corpus].
@@ -300,11 +301,13 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
   - Phase 1: 0x5A (YM3812), 0x5B (YM3526), 0x5E/0x5F (YMF262 ports 0/1).
   - Phase 2: 0xAA/0xAB (second YM3812/YM3526), 0xAE/0xAF (second YMF262 → unsupported on one OPL3, so the second chip is skipped with a warning), and 0x5C/0xAC (Y8950 FM part, with the ADPCM/DAC registers 07h, 09h–12h, 15h–1Ah filtered out).
   - Later: 0xD0 YMF278B ports 0/1, mapped to OPL3.
-- **Chip mapping (`chipmap.c`):**
+- **Chip mapping (`chipmap.c`, implemented in Phase 2; the interpreter reports logical ports chip×bank and the map turns them into device writes):**
   - OPL2/OPL1 VGM on OPL3: bank 0, NEW kept at 0.
   - Dual OPL2 on OPL3: chip 2 → bank 1 with NEW=1, and C0h pan forced to left/right (VGMSlap/VGMPlay behaviour).
   - OPL3 VGM on OPL2 hardware: port 1 writes are dropped, with a visible warning.
   - A VGM that contains no supported chip is rejected with a message and the playlist advances.
+  - OPL2-family behaviour on an OPL3 (Phase 2): waveform select (E0-F5) only applies while the chip's WSE bit is set (YM3812) and never on YM3526/Y8950; reg 01 is consumed by the map. Y8950 ADPCM registers are filtered.
+  - Dual on OPL3: chip-2 writes to registers with no bank-1 equivalent (timers, CSM/NOTE-SEL, rhythm BDh, NEW, 4-op) are dropped and counted.
 - **Shadow register file** (512 bytes per device), updated on every write. It is used for:
   - pause/mute: carrier TL → 3Fh, restored from the shadow afterwards;
   - fade-out: integer TL offset applied to carriers, derived from the CNT/4-op/rhythm state;
@@ -319,7 +322,7 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
 - **Ports:** configurable base (default 388h). Bank 1 is at base+2.
 - **Detection:** the classic timer-1 overflow test, with the wait measured with the PIT (≥ 100 µs). This is followed by the status `& 06h` test for OPL3, and the z486 signature probe (§3.5). OPL2 mode on the OSD is reported as such.
 - **Write delay profiles**, configurable, all PIT-calibrated busy-waits; the latched PIT counter gives 0.84 µs resolution:
-  - `z486`: same as `opl3` (zero delay loses writes, R5)
+  - `z486`: 3 µs / 3 µs (the core loses writes below ≈1.9 µs per half, R5)
   - `opl3`: ~0.3 µs / ~0.3 µs
   - `opl2`: 3.3 µs / 23 µs
   - `custom`
@@ -393,11 +396,11 @@ Cleanup is idempotent and guarded against re-entry. A hard CPU lock-up cannot be
 
 | # | Risk / question | Mitigation / how resolved |
 |---|---|---|
-| R1 | Worst-case IRQ0 latency on z486 during IDE (HPS-backed) and MISTERFS I/O is unknown. | Measure with an instrumented build: latch the PIT in the ISR, histogram the lateness. Phase 0 data point: one status read from 388h takes about 236 ns on z486. If the latency is large, the timeline still catches up without drift. |
+| R1 | Worst-case IRQ0 latency on z486 during IDE (HPS-backed) and MISTERFS I/O is unknown. **Phase 2 data (z486):** 10-20 us typical, max 156 us while loading a 539 KB VGZ from disk; no drift over 80 s. MISTERFS drives not yet measured. | Measure with an instrumented build: latch the PIT in the ISR, histogram the lateness. Phase 0 data point: one status read from 388h takes about 236 ns on z486. If the latency is large, the timeline still catches up without drift. |
 | R2 | DPMI reflection overhead and behaviour under JEMM/EMM386 (V86 mode) versus a clean boot. | Benchmark CWSDPMI, CWSDPR0 and HDPMI32, each with and without EMM386. Document the recommended config. |
 | R3 | Emulator differences in PIT mode-2 reload (scheduler B). | Keep scheduler A as the default until B is verified on DOSBox-X, 86Box and z486. |
 | R4 | OPL3 FPGA sounds different from a real YMF262 (envelope/rhythm details). | Out of our control. Compare against Nuked-OPL3 renders and report upstream. Phase 1 on z486: small audible differences remain with correct write delays; the user attributes them to the FPGA OPL3 (by ear, not yet compared against a render). |
-| R5 | The OPL FIFO has no full flag (`o_wr_full` unconnected). | **Occurred (Phase 1, z486):** `/DELAY:NONE` lost notes in a dense track; `/DELAY:OPL3` and `/DELAY:OPL2` fixed it. The z486 default is now the OPL3 profile. Open: whether that is the minimum safe delay (a finer `/DELAY` setting could measure it). |
+| R5 | The OPL FIFO has no full flag (`o_wr_full` unconnected). | **Occurred (Phase 1, z486):** `/DELAY:NONE` lost notes in a dense track; `/DELAY:OPL3` and `/DELAY:OPL2` fixed it. The z486 default is now the OPL3 profile. **Measured (Phase 2, z486, MoonDriver OPL3 demo):** `/DELAY:IO:8,8` (≈1.9 µs per half) is the shortest that plays every note; 4,4 (≈0.95 µs) loses notes, and the OPL3 profile was intermittent because its real wait was 0.7-1.5 µs (a `pit_delay()` rounding flaw, since fixed). New `Z486` profile: 3 µs / 3 µs, PIT-timed, the default when the core is detected; **confirmed complete by ear on the core (resolved)**. The cause inside the core was not investigated. |
 | R6 | Incomplete x87 on z486 versus DJGPP's startup FPU probe. | **Resolved (Phase 0):** VGMPROBE starts and runs on z486, and the FPU is reported present (docs/VERIFICATION.md). |
 | R7 | LFN on MISTERFS redirector drives. | Test. Fall back to 8.3 automatically. LFN on a FAT32 drive verified on z486 (Phase 0). |
 | R8 | Licensing of the z486 core repo (no LICENSE file) is irrelevant to the player, but **no RTL code may be copied**. | Noted. |

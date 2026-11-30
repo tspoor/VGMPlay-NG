@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "test.h"
+#include "core/chipmap.h"
 #include "core/gd3.h"
 #include "core/vgmexec.h"
 #include "core/vgmhdr.h"
@@ -131,7 +132,7 @@ static void test_exec(void)
     w32(buf + 0x08, 0x160);
     CHECK(vgm_parse_header(buf, n, &h) == VGM_OK);
     memset(&l, 0, sizeof(l));
-    vgm_exec_init(&e, buf, &h, 1, 1, log_write, &l);
+    vgm_exec_init(&e, buf, &h, 1, h.eof, log_write, &l);
     while ((s = vgm_exec_run(&e, 100)) != 0 && i < 8)
         waits[i++] = s;
     CHECK_EQ_U64(i, 6);
@@ -151,30 +152,77 @@ static void test_exec(void)
      * differently but must still terminate inside the buffer. */
     w32(buf + 0x08, 0x151);
     CHECK(vgm_parse_header(buf, n, &h) == VGM_OK);
-    vgm_exec_init(&e, buf, &h, 1, 1, sink, NULL);
+    vgm_exec_init(&e, buf, &h, 1, h.eof, sink, NULL);
     for (i = 0; i < 100 && e.state == VGM_RUNNING; i++)
         vgm_exec_run(&e, 100);
     CHECK(e.state != VGM_RUNNING);
 
-    /* OPL3 file on OPL2 hardware: port-1 writes dropped. */
+    /* OPL3 file on OPL2 hardware: the chip map drops port-1 writes. */
     {
         static const uint8_t d3[] = { 0x5F, 0x05, 0x01, 0x5E, 0xB0, 0x20, 0x5F, 0xB0, 0x20 };
+        chipmap_t m;
         n = mk(buf, d3, sizeof(d3));
         w32(buf + 0x50, 0);
         w32(buf + 0x5C, 14318180);
         CHECK(vgm_parse_header(buf, n, &h) == VGM_OK);
         memset(&l, 0, sizeof(l));
-        vgm_exec_init(&e, buf, &h, 1, 0, log_write, &l);
+        chipmap_init(&m, &h, 0, CHIPMAP_PAN_STEREO, log_write, &l);
+        vgm_exec_init(&e, buf, &h, 1, h.eof, chipmap_write, &m);
         vgm_exec_run(&e, 100);
         CHECK(e.state == VGM_ENDED);
+        CHECK_EQ_U64(e.writes, 3);
         CHECK_EQ_U64(l.n, 1);
-        CHECK_EQ_U64(e.dropped, 2);
+        CHECK_EQ_U64(m.dropped, 2);
         memset(&l, 0, sizeof(l));
-        vgm_exec_init(&e, buf, &h, 1, 1, log_write, &l);
+        chipmap_init(&m, &h, 1, CHIPMAP_PAN_STEREO, log_write, &l);
+        vgm_exec_init(&e, buf, &h, 1, h.eof, chipmap_write, &m);
         vgm_exec_run(&e, 100);
         CHECK_EQ_U64(l.n, 3);
         CHECK(l.bank[0] == 1 && l.reg[0] == 0x05);
     }
+}
+
+/* Progressive loading: execution stops at 'avail' and resumes when it grows,
+ * producing exactly the same writes and time as a fully loaded run. */
+static void test_progressive(void)
+{
+    uint8_t buf[512];
+    vgm_header_t h;
+    vgm_exec_t e, f;
+    log_t l1, l2;
+    static const uint8_t d[] = {
+        0x5A, 0x20, 0x01, 0x61, 0x10, 0x00, 0x67, 0x66, 0x00, 0x08, 0x00, 0x00, 0x00,
+        1, 2, 3, 4, 5, 6, 7, 8, 0x5A, 0xB0, 0x20, 0x7F, 0x5A, 0xB0, 0x00, 0x62
+    };
+    uint32_t n = mk(buf, d, sizeof(d)), avail, total = 0, stalls = 0;
+
+    CHECK(vgm_parse_header(buf, n, &h) == VGM_OK);
+    memset(&l1, 0, sizeof(l1));
+    memset(&l2, 0, sizeof(l2));
+    vgm_exec_init(&f, buf, &h, 1, h.eof, log_write, &l1);
+    while (f.state == VGM_RUNNING)
+        vgm_exec_run(&f, 100);
+
+    avail = h.data_start;
+    vgm_exec_init(&e, buf, &h, 1, avail, log_write, &l2);
+    while (e.state == VGM_RUNNING) {
+        uint32_t w = vgm_exec_run(&e, 100);
+        total += w;
+        if (e.stalled) {
+            CHECK(w == 0 && e.state == VGM_RUNNING);
+            stalls++;
+            avail += 1;                         /* loader delivers one byte at a time */
+            e.avail = avail < h.eof ? avail : h.eof;
+        }
+        if (stalls > 1000) break;
+    }
+    CHECK(e.state == VGM_ENDED);
+    CHECK(stalls > 5);
+    CHECK_EQ_U64(e.underruns, stalls);
+    CHECK_EQ_U64(e.samples, f.samples);
+    CHECK_EQ_U64(total, f.samples);
+    CHECK_EQ_U64(l2.n, l1.n);
+    CHECK(memcmp(l1.reg, l2.reg, sizeof(l1.reg)) == 0 && memcmp(l1.val, l2.val, sizeof(l1.val)) == 0);
 }
 
 static void test_loop_exec(void)
@@ -190,7 +238,7 @@ static void test_loop_exec(void)
     w32(buf + 0x20, 10);
     CHECK(vgm_parse_header(buf, n, &h) == VGM_OK);
     for (passes = 1; passes <= 4; passes++) {
-        vgm_exec_init(&e, buf, &h, passes, 1, sink, NULL);
+        vgm_exec_init(&e, buf, &h, passes, h.eof, sink, NULL);
         while (e.state == VGM_RUNNING)
             vgm_exec_run(&e, 7);        /* small budget exercises resumption */
         CHECK(e.state == VGM_ENDED);
@@ -199,7 +247,7 @@ static void test_loop_exec(void)
         CHECK_EQ_U64(e.samples, vgm_play_samples(&h, passes));
     }
     /* Forever: still running after many passes. */
-    vgm_exec_init(&e, buf, &h, 0, 1, sink, NULL);
+    vgm_exec_init(&e, buf, &h, 0, h.eof, sink, NULL);
     while (e.samples < 100000 && e.state == VGM_RUNNING)
         vgm_exec_run(&e, 64);
     CHECK(e.state == VGM_RUNNING);
@@ -274,9 +322,12 @@ static void test_fuzz(void)
         }
         if (vgm_parse_header(buf, len, &h) == VGM_OK) {
             CHECK(h.eof <= len && h.data_start < h.eof);
-            vgm_exec_init(&e, buf, &h, 1 + (x & 3), x & 1, sink, NULL);
-            for (steps = 0; steps < 100000 && e.state == VGM_RUNNING; steps++)
+            vgm_exec_init(&e, buf, &h, 1 + (x & 3), (x & 8) ? h.eof : h.data_start, sink, NULL);
+            for (steps = 0; steps < 100000 && e.state == VGM_RUNNING; steps++) {
                 vgm_exec_run(&e, 256);
+                if (e.stalled)                  /* loader catches up in growing steps */
+                    e.avail = (e.avail + 7 < h.eof) ? e.avail + 7 : h.eof;
+            }
             CHECK(e.state != VGM_RUNNING);
             CHECK(e.pos <= h.eof);
         }
@@ -290,6 +341,7 @@ void test_vgm(void)
     test_loops();
     test_exec();
     test_loop_exec();
+    test_progressive();
     test_gd3();
     test_fuzz();
 }

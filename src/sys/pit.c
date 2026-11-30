@@ -73,18 +73,31 @@ uint16_t pit_read(void)
     return (uint16_t)(lo | (hi << 8));
 }
 
+/* A mode-2 count runs from the period down to 1. A read of 0 (seen at the
+ * reload instant in DOSBox-X, and the encoding of 65536) or of a value above
+ * the period (right after reprogramming) is taken as "just reloaded". */
+uint32_t pit_count_norm(uint16_t c)
+{
+    return (c == 0 || c > pit_per) ? pit_per : c;
+}
+
 uint32_t pit_elapsed_p(uint16_t start, uint16_t now)
 {
-    uint32_t s = start ? start : 65536, n = now ? now : 65536;
+    uint32_t s = pit_count_norm(start), n = pit_count_norm(now);
     return s >= n ? s - n : s + pit_per - n;
 }
 
+/* The first counted decrement can come right after the starting read, so
+ * 'clocks' decrements may span only clocks - 1 full periods. Waiting for one
+ * more guarantees at least 'clocks' full periods (0.84 us each). */
 void pit_delay(uint32_t clocks)
 {
     uint16_t last = pit_read();
     uint32_t acc = 0;
 
-    while (acc < clocks) {
+    if (clocks == 0)
+        return;
+    while (acc <= clocks) {
         uint16_t now = pit_read();
         acc += pit_elapsed_p(last, now);
         last = now;

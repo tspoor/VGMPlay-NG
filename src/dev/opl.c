@@ -1,4 +1,5 @@
 /* opl.c - see opl.h */
+#include <stdio.h>
 #include <string.h>
 #include "core/timebase.h"
 #include "sys/io.h"
@@ -11,7 +12,7 @@ static const uint8_t op_ofs[18] = {
     0x0B, 0x0C, 0x0D, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15
 };
 
-void opl_open(opl_t *o, uint16_t base, int opl3, opl_delay_t delay)
+void opl_open(opl_t *o, uint16_t base, int opl3, opl_delay_t delay, unsigned a, unsigned d)
 {
     memset(o, 0, sizeof(*o));
     o->base = base;
@@ -20,9 +21,21 @@ void opl_open(opl_t *o, uint16_t base, int opl3, opl_delay_t delay)
     switch (delay) {
     case OPL_DELAY_NONE: break;
     case OPL_DELAY_OPL3: o->d_addr = 1; o->d_data = 1; break;
+    case OPL_DELAY_Z486: o->d_addr = (uint16_t)tb_us_to_pit(3);
+                         o->d_data = (uint16_t)tb_us_to_pit(3); break;
     case OPL_DELAY_OPL2: o->d_addr = (uint16_t)tb_us_to_pit(4);
                          o->d_data = (uint16_t)tb_us_to_pit(24); break;
+    case OPL_DELAY_US:   if (a > 1000) a = 1000;
+                         if (d > 1000) d = 1000;
+                         o->d_addr = (uint16_t)tb_us_to_pit(a);
+                         o->d_data = (uint16_t)tb_us_to_pit(d); break;
+    case OPL_DELAY_IO:   if (a > 1000) a = 1000;
+                         if (d > 1000) d = 1000;
+                         o->d_addr = (uint16_t)a;
+                         o->d_data = (uint16_t)d; break;
     }
+    o->arg_a = (uint16_t)a;
+    o->arg_d = (uint16_t)d;
 }
 
 void opl_write(void *dev, uint8_t bank, uint8_t reg, uint8_t val)
@@ -34,12 +47,22 @@ void opl_write(void *dev, uint8_t bank, uint8_t reg, uint8_t val)
     if (bank && !o->opl3)
         return;
     port = (uint16_t)(o->base + (bank << 1));
-    io_out8(port, reg);
-    if (o->d_addr)
-        pit_delay(o->d_addr);
-    io_out8((uint16_t)(port + 1), val);
-    if (o->d_data)
-        pit_delay(o->d_data);
+    if (o->delay == OPL_DELAY_IO) {
+        unsigned i;
+        io_out8(port, reg);
+        for (i = 0; i < o->d_addr; i++)
+            (void)io_in8(o->base);
+        io_out8((uint16_t)(port + 1), val);
+        for (i = 0; i < o->d_data; i++)
+            (void)io_in8(o->base);
+    } else {
+        io_out8(port, reg);
+        if (o->d_addr)
+            pit_delay(o->d_addr);
+        io_out8((uint16_t)(port + 1), val);
+        if (o->d_data)
+            pit_delay(o->d_data);
+    }
     o->shadow[bank][reg] = val;
 }
 
@@ -93,12 +116,20 @@ void opl_reset(opl_t *o)
     }
 }
 
-const char *opl_delay_name(opl_delay_t d)
+const char *opl_delay_name(const opl_t *o)
 {
-    switch (d) {
+    static char buf[32];
+    switch (o->delay) {
     case OPL_DELAY_NONE: return "none";
     case OPL_DELAY_OPL3: return "OPL3";
     case OPL_DELAY_OPL2: return "OPL2";
+    case OPL_DELAY_Z486: return "z486 (3/3 us)";
+    case OPL_DELAY_US:
+        sprintf(buf, "%u/%u us", o->arg_a, o->arg_d);
+        return buf;
+    case OPL_DELAY_IO:
+        sprintf(buf, "%u/%u port reads", o->arg_a, o->arg_d);
+        return buf;
     }
     return "?";
 }

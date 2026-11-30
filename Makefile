@@ -40,12 +40,12 @@ ZLIB_CFLAGS  := -O2 -I$(ZLIB_DIR)
 
 # Sources
 CORE_SRC     := src/core/timebase.c src/core/gzcheck.c src/core/vgmhdr.c src/core/gd3.c \
-                src/core/vgmexec.c src/core/vgmload.c src/core/vgmdump.c
+                src/core/vgmexec.c src/core/vgmload.c src/core/vgmdump.c src/core/chipmap.c
 SYS_SRC      := src/sys/pit.c src/sys/cpu.c src/sys/lfn.c src/sys/z486.c src/sys/timer.c \
                 src/dev/opl_detect.c src/dev/opl.c
-ISR_SRC      := src/core/vgmexec.c src/core/timebase.c src/sys/pit.c src/sys/timer.c src/dev/opl.c
+ISR_SRC      := src/core/vgmexec.c src/core/chipmap.c src/core/timebase.c src/sys/pit.c src/sys/timer.c src/dev/opl.c
 TEST_SRC     := tests/host/test_main.c tests/host/test_timebase.c tests/host/test_gzcheck.c \
-                tests/host/test_vgm.c
+                tests/host/test_vgm.c tests/host/test_load.c
 
 ZLIB_DOS_OBJ := $(patsubst %,build/dos/zlib/%.o,$(ZLIB_MODS))
 ZLIB_HOST_OBJ:= $(patsubst %,build/host/zlib/%.o,$(ZLIB_MODS))
@@ -156,7 +156,8 @@ $(HOST_DUMP): $(LIB_HOST_OBJ) build/host/tests/tools/vgmdump.o
 $(CORPUS_STAMP): $(HOST_GEN)
 	mkdir -p $(CORPUS)
 	$(HOST_GEN) $(CORPUS)
-	for f in opl2loop opl3; do gzip -n -9 -c $(CORPUS)/$$f.vgm > $(CORPUS)/$$f.vgz; done
+	for f in opl2loop opl3 dual2 long; do gzip -n -9 -c $(CORPUS)/$$f.vgm > $(CORPUS)/$$f.vgz; done
+	rm -f $(CORPUS)/long.vgm
 	touch $@
 
 corpus: $(CORPUS_STAMP)
@@ -184,6 +185,7 @@ dist: $(PROBE_DIST) $(PLAYER_DIST) check486 $(CWS_DIR)/bin/CWSDPMI.EXE $(CORPUS_
 	cd $(CORPUS) && for f in *.ref *.r2 EXPECT.TXT; do sed 's/$$/\r/' $$f > ../../$(DIST_STAGE)/TESTS/$$(echo $$f | tr a-z A-Z); done
 	cp $(CWS_DIR)/bin/CWSDPMI.EXE $(DIST_STAGE)/CWSDPMI.EXE
 	cp $(CWS_DIR)/bin/cwsdpmi.doc $(DIST_STAGE)/CWSDPMI.DOC
+	sed 's/$$/\r/' docs/VGMPNG.CFG > $(DIST_STAGE)/VGMPNG.CFG
 	sed 's/$$/\r/' LICENSE > $(DIST_STAGE)/LICENSE.TXT
 	sed 's/$$/\r/' THIRD_PARTY.md > $(DIST_STAGE)/THIRDPTY.TXT
 	tools/buildinfo.sh "$(DOS_CC)" "$(BUILD_ID)" "$(DOS_CFLAGS)" | sed 's/$$/\r/' > $(DIST_STAGE)/BUILDINF.TXT

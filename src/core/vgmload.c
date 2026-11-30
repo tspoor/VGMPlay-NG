@@ -1,149 +1,174 @@
 /* vgmload.c - see vgmload.h */
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "zlib.h"
 #include "core/vgmload.h"
 
-static void set_err(char *err, unsigned errlen, const char *msg)
+static int fail(vgm_file_t *f, const char *msg)
 {
-    if (errlen) {
-        strncpy(err, msg, errlen - 1);
-        err[errlen - 1] = '\0';
+    strncpy(f->err, msg, sizeof(f->err) - 1);
+    f->err[sizeof(f->err) - 1] = '\0';
+    f->state = VGM_LD_ERROR;
+    if (f->fp) {
+        fclose(f->fp);
+        f->fp = NULL;
     }
-}
-
-int vgm_gunzip(const uint8_t *src, uint32_t srclen, uint32_t max_size,
-               uint8_t **out, uint32_t *outlen, char *err, unsigned errlen)
-{
-    z_stream zs;
-    uint32_t cap, isize;
-    uint8_t *buf;
-    int rc;
-
-    *out = NULL;
-    *outlen = 0;
-    if (srclen < 18) {
-        set_err(err, errlen, "gzip data too short");
-        return -1;
-    }
-    /* ISIZE (size mod 2^32) from the trailer is the starting capacity; a
-     * damaged or multi-member file can make it wrong, so the buffer still grows. */
-    isize = (uint32_t)src[srclen - 4] | ((uint32_t)src[srclen - 3] << 8) |
-            ((uint32_t)src[srclen - 2] << 16) | ((uint32_t)src[srclen - 1] << 24);
-    cap = (isize >= 64 && isize <= max_size) ? isize : 64 * 1024;
-    if (cap > max_size)
-        cap = max_size;
-
-    buf = malloc(cap);
-    if (!buf) {
-        set_err(err, errlen, "out of memory");
-        return -1;
-    }
-    memset(&zs, 0, sizeof(zs));
-    if (inflateInit2(&zs, 16 + MAX_WBITS) != Z_OK) {
-        free(buf);
-        set_err(err, errlen, "zlib init failed");
-        return -1;
-    }
-    zs.next_in = (Bytef *)src;
-    zs.avail_in = srclen;
-    zs.next_out = buf;
-    zs.avail_out = cap;
-
-    for (;;) {
-        rc = inflate(&zs, Z_NO_FLUSH);
-        if (rc == Z_STREAM_END)
-            break;
-        if (rc == Z_BUF_ERROR && zs.avail_in == 0) {
-            set_err(err, errlen, "compressed data is truncated");
-            goto fail;
-        }
-        if (rc != Z_OK && rc != Z_BUF_ERROR) {
-            set_err(err, errlen, rc == Z_MEM_ERROR ? "out of memory" : "compressed data is corrupt");
-            goto fail;
-        }
-        if (zs.avail_out == 0) {
-            uint32_t ncap = (cap > max_size / 2) ? max_size : cap * 2;
-            uint8_t *nb;
-            if (ncap <= cap) {
-                set_err(err, errlen, "file exceeds the size limit");
-                goto fail;
-            }
-            nb = realloc(buf, ncap);
-            if (!nb) {
-                set_err(err, errlen, "out of memory");
-                goto fail;
-            }
-            buf = nb;
-            zs.next_out = buf + cap;
-            zs.avail_out = ncap - cap;
-            cap = ncap;
-        }
-    }
-    *outlen = (uint32_t)zs.total_out;
-    inflateEnd(&zs);
-    *out = buf;
-    return 0;
-
-fail:
-    inflateEnd(&zs);
-    free(buf);
     return -1;
 }
 
-int vgm_load(const char *path, uint32_t max_size, vgm_file_t *f, char *err, unsigned errlen)
+int vgm_load_open(vgm_file_t *f, const char *path, uint32_t max_size)
 {
-    FILE *fp;
     long len;
-    uint8_t *raw;
+    uint8_t magic[2], trailer[4];
 
     memset(f, 0, sizeof(*f));
-    fp = fopen(path, "rb");
-    if (!fp) {
-        set_err(err, errlen, "cannot open file");
-        return -1;
-    }
-    if (fseek(fp, 0, SEEK_END) != 0 || (len = ftell(fp)) < 0 || fseek(fp, 0, SEEK_SET) != 0) {
-        fclose(fp);
-        set_err(err, errlen, "cannot determine file size");
-        return -1;
-    }
-    if (len == 0 || (unsigned long)len > max_size) {
-        fclose(fp);
-        set_err(err, errlen, len == 0 ? "file is empty" : "file exceeds the size limit");
-        return -1;
-    }
-    raw = malloc((size_t)len);
-    if (!raw) {
-        fclose(fp);
-        set_err(err, errlen, "out of memory");
-        return -1;
-    }
-    if (fread(raw, 1, (size_t)len, fp) != (size_t)len) {
-        fclose(fp);
-        free(raw);
-        set_err(err, errlen, "read error");
-        return -1;
-    }
-    fclose(fp);
+    f->fp = fopen(path, "rb");
+    if (!f->fp)
+        return fail(f, "cannot open file");
+    if (fseek(f->fp, 0, SEEK_END) != 0 || (len = ftell(f->fp)) < 0)
+        return fail(f, "cannot determine file size");
+    if (len == 0)
+        return fail(f, "file is empty");
+    if ((unsigned long)len > max_size)
+        return fail(f, "file exceeds the size limit");
     f->file_size = (uint32_t)len;
 
-    if (len >= 2 && raw[0] == 0x1F && raw[1] == 0x8B) {
-        int rc = vgm_gunzip(raw, (uint32_t)len, max_size, &f->data, &f->size, err, errlen);
-        free(raw);
-        if (rc != 0)
-            return -1;
-        f->compressed = 1;
+    if (fseek(f->fp, 0, SEEK_SET) != 0 || fread(magic, 1, 2, f->fp) != (len >= 2 ? 2u : 1u))
+        return fail(f, "read error");
+    f->compressed = (len >= 2 && magic[0] == 0x1F && magic[1] == 0x8B);
+
+    if (f->compressed) {
+        z_stream *zs;
+        if (len < 18)
+            return fail(f, "compressed data is truncated");
+        if (fseek(f->fp, len - 4, SEEK_SET) != 0 || fread(trailer, 1, 4, f->fp) != 4)
+            return fail(f, "read error");
+        f->size = (uint32_t)trailer[0] | ((uint32_t)trailer[1] << 8) |
+                  ((uint32_t)trailer[2] << 16) | ((uint32_t)trailer[3] << 24);
+        if (f->size == 0)
+            return fail(f, "compressed file is empty");
+        if (f->size > max_size)
+            return fail(f, "file exceeds the size limit");
+        f->zs = zs = calloc(1, sizeof(z_stream));
+        f->in = malloc(VGM_LOAD_CHUNK);
+        if (!zs || !f->in)
+            return fail(f, "out of memory");
+        if (inflateInit2(zs, 16 + MAX_WBITS) != Z_OK) {
+            free(zs);
+            f->zs = NULL;
+            return fail(f, "zlib init failed");
+        }
     } else {
-        f->data = raw;
-        f->size = (uint32_t)len;
+        f->size = f->file_size;
     }
+    if (fseek(f->fp, 0, SEEK_SET) != 0)
+        return fail(f, "seek error");
+    f->data = malloc(f->size);
+    if (!f->data)
+        return fail(f, "out of memory");
+    f->state = VGM_LD_LOADING;
     return 0;
+}
+
+int vgm_load_step(vgm_file_t *f, uint32_t chunk)
+{
+    if (f->state != VGM_LD_LOADING)
+        return f->state;
+
+    if (!f->compressed) {
+        uint32_t n = f->size - f->valid;
+        if (n > chunk)
+            n = chunk;
+        if (fread(f->data + f->valid, 1, n, f->fp) != n)
+            { fail(f, "read error"); return VGM_LD_ERROR; }
+        f->valid += n;
+        f->file_read = f->valid;
+    } else {
+        z_stream *zs = f->zs;
+        uint32_t n = f->file_size - f->file_read;
+        int rc = Z_OK;
+        if (n > chunk)
+            n = chunk;
+        if (n > VGM_LOAD_CHUNK)
+            n = VGM_LOAD_CHUNK;
+        if (n == 0)
+            { fail(f, "compressed data is truncated"); return VGM_LD_ERROR; }
+        if (fread(f->in, 1, n, f->fp) != n)
+            { fail(f, "read error"); return VGM_LD_ERROR; }
+        f->file_read += n;
+        zs->next_in = f->in;
+        zs->avail_in = n;
+        while (zs->avail_in > 0) {
+            uint8_t spare;
+            int full = (f->valid == f->size);
+            /* When the buffer is full, the gzip trailer may still be pending:
+             * offer one spare byte. Any data written there is an overflow. */
+            zs->next_out = full ? &spare : f->data + f->valid;
+            zs->avail_out = full ? 1 : f->size - f->valid;
+            rc = inflate(zs, Z_NO_FLUSH);
+            if (full) {
+                if (zs->avail_out == 0) {
+                    rc = Z_BUF_ERROR;
+                    break;
+                }
+            } else {
+                f->valid = f->size - zs->avail_out;
+            }
+            if (rc != Z_OK)
+                break;
+        }
+        if (rc == Z_STREAM_END) {
+            if (f->valid != f->size)
+                { fail(f, "uncompressed size does not match the gzip trailer"); return VGM_LD_ERROR; }
+        } else if (rc == Z_BUF_ERROR && f->valid == f->size && zs->avail_out == 0) {
+            { fail(f, "uncompressed size does not match the gzip trailer"); return VGM_LD_ERROR; }
+        } else if (rc != Z_OK && rc != Z_BUF_ERROR) {
+            { fail(f, rc == Z_MEM_ERROR ? "out of memory" : "compressed data is corrupt"); return VGM_LD_ERROR; }
+        } else if (f->file_read == f->file_size) {
+            { fail(f, "compressed data is truncated"); return VGM_LD_ERROR; }
+        }
+        if (rc != Z_STREAM_END)
+            return f->state;
+    }
+    if (f->valid == f->size) {
+        f->state = VGM_LD_DONE;
+        fclose(f->fp);
+        f->fp = NULL;
+        if (f->zs) {
+            inflateEnd(f->zs);
+            free(f->zs);
+            f->zs = NULL;
+        }
+        free(f->in);
+        f->in = NULL;
+    }
+    return f->state;
 }
 
 void vgm_unload(vgm_file_t *f)
 {
+    if (f->fp)
+        fclose(f->fp);
+    if (f->zs) {
+        inflateEnd(f->zs);
+        free(f->zs);
+    }
+    free(f->in);
     free(f->data);
     memset(f, 0, sizeof(*f));
+}
+
+int vgm_load(const char *path, uint32_t max_size, vgm_file_t *f, char *err, unsigned errlen)
+{
+    if (vgm_load_open(f, path, max_size) == 0)
+        while (vgm_load_step(f, 1024 * 1024) == VGM_LD_LOADING)
+            ;
+    if (f->state == VGM_LD_DONE)
+        return 0;
+    if (errlen) {
+        strncpy(err, f->err, errlen - 1);
+        err[errlen - 1] = '\0';
+    }
+    vgm_unload(f);
+    return -1;
 }

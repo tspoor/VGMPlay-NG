@@ -27,7 +27,8 @@ int      pit_ch0_mode(void);
 /* Latch and read the current channel 0 count (interrupt-safe). */
 uint16_t pit_read(void);
 
-/* Busy-wait for at least 'clocks' PIT clocks (1 clock = 0.838 us).
+/* Busy-wait for at least 'clocks' full PIT clocks (1 clock = 0.838 us); the
+ * wait is up to one clock longer, depending on the phase of the counter.
  * Requires mode 2 (pit_init() or pit_set_divisor()). Interrupts may stay
  * enabled; elapsed time is measured, not counted, so the wait is correct even
  * if an interrupt intervenes. Safe to call from the timer ISR. */
@@ -36,6 +37,8 @@ void     pit_delay(uint32_t clocks);
 /* Elapsed clocks between two reads, for intervals shorter than one period.
  * The mode-2 counter runs from the period down to 1, then reloads. */
 uint32_t pit_elapsed_p(uint16_t start, uint16_t now);
+/* A raw mode-2 count as a value in 1..period. */
+uint32_t pit_count_norm(uint16_t c);
 
 /* Elapsed-time stopwatch for the 65536 period (intervals up to ~54.9 ms). */
 static inline uint16_t pit_elapsed(uint16_t start, uint16_t now)

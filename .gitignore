@@ -6,3 +6,10 @@
 *.EXE
 !/third_party/**/*.EXE
 /tests/corpus/
+# Music files are copyrighted: never commit them (see tests/CORPUS.md)
+*.vgm
+*.vgz
+*.VGM
+*.VGZ
+# Windows download markers copied along from NTFS
+*:Zone.Identifier

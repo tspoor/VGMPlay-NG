@@ -42,6 +42,8 @@ int         timer_running(void);
 /* Interrupt count, readable at any time. */
 uint32_t    timer_ticks(void);
 void        timer_get_stats(timer_stats_t *s);
+/* Zero the statistics (the timer keeps running). */
+void        timer_reset_stats(void);
 const char *timer_hist_label(int bin);
 
 #endif

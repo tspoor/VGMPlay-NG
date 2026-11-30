@@ -26,6 +26,7 @@ static int              do_stats;
 static uint32_t         period;
 static uint32_t         bios_acc;
 static volatile timer_stats_t st;
+static volatile uint32_t total_ticks;     /* never reset while the program runs */
 
 extern void irq0_stub(void);
 
@@ -90,7 +91,7 @@ uint32_t irq0_handler(void)
 {
     if (do_stats) {
         uint16_t c0 = pit_read(), c1;
-        uint32_t lat = period - (c0 ? c0 : 65536), dur, us;
+        uint32_t lat = period - pit_count_norm(c0), dur, us;
         int bin;
 
         tick_fn();
@@ -107,6 +108,7 @@ uint32_t irq0_handler(void)
         tick_fn();
     }
     st.ticks++;
+    total_ticks++;
 
     bios_acc += period;
     if (bios_acc >= 65536) {
@@ -171,13 +173,21 @@ int timer_running(void)
 
 uint32_t timer_ticks(void)
 {
-    return st.ticks;
+    return total_ticks;
 }
 
 void timer_get_stats(timer_stats_t *s)
 {
     uint32_t f = irq_save();
     memcpy(s, (const void *)&st, sizeof(*s));
+    irq_restore(f);
+}
+
+void timer_reset_stats(void)
+{
+    uint32_t f = irq_save(), d = st.divisor;
+    memset((void *)&st, 0, sizeof(st));
+    st.divisor = d;
     irq_restore(f);
 }
 

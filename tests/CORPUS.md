@@ -26,6 +26,10 @@ VGM files are **not** stored in this repository, because their copyright belongs
 | `opl3.vgm/.vgz` | YMF262, v1.71, header 0x100, both banks, NEW and 4-op bits, rhythm register, GD3 with Latin-1 and Japanese titles |
 | `opl1.vgm` | YM3526, v1.60, data offset 0xC0, no GD3, loop modifier 0x20 with loop base 1 (2 loops -> 3 passes) |
 | `metro.vgm` | timing: one click per second, 10 s loop body |
+| `dual2.vgm/.vgz` | two YM3812s (dual bit, 0xAA): stereo mapping onto one OPL3, chip-2 registers without a bank-1 equivalent (timers, CSM, rhythm), waveform select enabled on chip 1 only |
+| `dual3.vgm` | two YMF262s (0xAE/0xAF): second chip dropped |
+| `y8950.vgm` | Y8950 FM part; ADPCM registers and reg 08 bits filtered; a YM3812 command that must be skipped |
+| `long.vgz` | 5 minutes, 18 writes per frame at 60 Hz, ~1 MB unpacked: progressive loading and ISR load. No `.ref` (too large) |
 | `bad_*.vgm/.vgz`, `v150.vgm` | malformed files (AC8); expected outcomes in `EXPECT.TXT` |
 
 Each valid file has a `.ref` (and for OPL3 a `.r2`, OPL2 hardware) with the register stream that the dump must produce. The generator computes it from its own record of what it wrote, without the player's parser, so `tools/check-corpus.sh` (run by `make test`) is an independent check (AC3).
@@ -36,4 +40,4 @@ These files exercise the parser and interpreter. They do not replace real music 
 
 | File | Source (vgmrips pack / URL) | Version | Chip(s) | Loop | GD3 | SHA-256 | Purpose |
 |---|---|---|---|---|---|---|---|
-| *(to be filled when real files are tested)* | | | | | | | |
+| `MoonDriver for OPL3 DEMO 001.vgz` (on z486 as `moondr~1.vgz`) | vgmrips; GD3: "MoonDriver for OPL3 DEMO 001", MoonDriver, naruto, 2015, ripped by MrKsoft | 1.51 | YMF262 | yes (1:47) | yes | `9ff81993c0a19b728102565ff336e2f696ece5761e1ec8abc39c31b851aaa020` | Dense OPL3 writes: 20,928 writes in 1:47, frames every ~706 samples (62.5 Hz), 175 bursts of 20+ writes, largest 198 writes at one instant. Exposed the z486 write-delay limit (R5). |

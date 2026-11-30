@@ -1,32 +1,52 @@
 /*
- * vgmload.h - load a .vgm or .vgz file completely into RAM.
+ * vgmload.h - load a .vgm or .vgz file into RAM, in bounded steps.
  *
- * Gzip input (magic 1F 8B) is inflated in memory with zlib; there is no
- * temporary file. Phase 1 loads the whole file before playback starts;
- * progressive decoding is a Phase 2 item (docs/ARCHITECTURE.md section 6.1).
+ * The destination buffer is allocated once, at its final size, when the file
+ * is opened: the file size for .vgm, the gzip trailer's ISIZE for .vgz. It
+ * never moves, so the timer ISR can play from it while later steps are still
+ * filling it ('valid' grows). Each step reads at most 'chunk' bytes from disk
+ * and inflates them, so the foreground stays responsive (ARCHITECTURE.md 6.1).
+ * There is no temporary file.
  *
- * Foreground only (uses stdio and malloc).
+ * A .vgz whose real size differs from its ISIZE (multi-member or damaged
+ * gzip) is rejected when the mismatch is found.
+ *
+ * Foreground only (stdio, malloc).
  */
 #ifndef VGM_CORE_VGMLOAD_H
 #define VGM_CORE_VGMLOAD_H
 
+#include <stdio.h>
 #include <stdint.h>
 
 #define VGM_LOAD_MAX_DEFAULT (32UL * 1024 * 1024)
+#define VGM_LOAD_CHUNK       (16UL * 1024)
+
+typedef enum { VGM_LD_LOADING = 0, VGM_LD_DONE, VGM_LD_ERROR } vgm_ld_state_t;
 
 typedef struct {
-    uint8_t  *data;         /* uncompressed VGM, malloc'ed */
-    uint32_t  size;
+    uint8_t  *data;         /* malloc'ed, 'size' bytes, filled up to 'valid' */
+    uint32_t  size;         /* final uncompressed size */
+    uint32_t  valid;        /* bytes of data loaded so far */
     uint32_t  file_size;    /* bytes on disk */
+    uint32_t  file_read;    /* bytes of the file consumed so far */
     int       compressed;
+    int       state;        /* vgm_ld_state_t */
+    char      err[80];
+    /* private */
+    FILE     *fp;
+    void     *zs;           /* z_stream */
+    uint8_t  *in;
 } vgm_file_t;
 
-/* Returns 0 on success. On failure, err holds a short message. */
-int  vgm_load(const char *path, uint32_t max_size, vgm_file_t *f, char *err, unsigned errlen);
+/* Open and size the file; no data is read yet. Returns 0, or -1 with f->err set. */
+int  vgm_load_open(vgm_file_t *f, const char *path, uint32_t max_size);
+/* Read and decode up to 'chunk' bytes of the file. Returns f->state. */
+int  vgm_load_step(vgm_file_t *f, uint32_t chunk);
+/* Release everything (also valid after errors). */
 void vgm_unload(vgm_file_t *f);
 
-/* Inflate a gzip image held in memory. Exposed for tests. */
-int  vgm_gunzip(const uint8_t *src, uint32_t srclen, uint32_t max_size,
-                uint8_t **out, uint32_t *outlen, char *err, unsigned errlen);
+/* Convenience: open and load completely. Returns 0, or -1 with err set. */
+int  vgm_load(const char *path, uint32_t max_size, vgm_file_t *f, char *err, unsigned errlen);
 
 #endif
