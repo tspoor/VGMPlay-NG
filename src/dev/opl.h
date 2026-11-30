@@ -43,6 +43,9 @@ typedef struct {
     uint16_t arg_a, arg_d;      /* the values given for US / IO, for display */
     uint8_t  att;               /* extra carrier attenuation, 0.75 dB steps (fade, pause) */
     uint8_t  shadow[2][256];
+    uint8_t  tl_dirty;          /* carrier TLs may differ from att (see opl_update_tl) */
+    uint16_t tl_hw[2][0x16];    /* TL value last sent to the chip, 0xFFFF = unknown;
+                                   lets a fade step skip writes that change nothing */
 } opl_t;
 
 /* a, d: microseconds (OPL_DELAY_US) or port reads (OPL_DELAY_IO), else ignored. */
@@ -56,6 +59,14 @@ void        opl_write_shadow(void *dev, uint8_t bank, uint8_t reg, uint8_t val);
  * registers. Music writes keep being attenuated until it is set back to 0.
  * Safe in the ISR; from the foreground only while the ISR is not writing. */
 void        opl_set_atten(opl_t *o, unsigned att);
+/* The same, but only records the new attenuation; opl_update_tl() then sends
+ * the changed TL registers a few at a time (fade steps inside the timer
+ * interrupt, so that a step never holds the interrupt for long). Music
+ * writes that change which operators are carriers also leave the update to
+ * opl_update_tl() while an attenuation is set. */
+void        opl_set_atten_lazy(opl_t *o, unsigned att);
+/* Send at most max_writes outstanding TL changes. Returns 1 if some remain. */
+int         opl_update_tl(opl_t *o, unsigned max_writes);
 /* Set the shadow to the state opl_reset() leaves the chip in (no chip access). */
 void        opl_shadow_reset(opl_t *o);
 /* Silence the chip, then send the whole shadow (after a seek). */

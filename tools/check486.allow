@@ -23,3 +23,10 @@ data:_map
 #   static const char *exception_names[] - table of string pointers
 #   (binary check: its words point back at the preceding "Invalid TSS"... strings)
 data:_exception_names
+
+# zlib 1.3.1 zutil.c (compiled by us, also covered by gate A):
+#   z_const char * const z_errmsg[10] - table of string pointers
+#   (zutil.s: placed after the strings it points to; zError reads it with
+#   "movl _z_errmsg(,%edx,4)"). Its words decode by chance as MMX opcodes
+#   depending on where the linker puts the strings.
+data:_z_errmsg

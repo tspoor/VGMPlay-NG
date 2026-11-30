@@ -199,6 +199,8 @@ dist: $(PROBE_DIST) $(PLAYER_DIST) check486 $(CWS_DIR)/bin/CWSDPMI.EXE $(CORPUS_
 	cp $(CWS_DIR)/bin/CWSDPMI.EXE $(DIST_STAGE)/CWSDPMI.EXE
 	cp $(CWS_DIR)/bin/cwsdpmi.doc $(DIST_STAGE)/CWSDPMI.DOC
 	sed 's/$$/\r/' docs/VGMPNG.CFG > $(DIST_STAGE)/VGMPNG.CFG
+	sed 's/$$/\r/' docs/MANUAL.TXT > $(DIST_STAGE)/MANUAL.TXT
+	tools/mkbig.sh | sed 's/$$/\r/' > $(DIST_STAGE)/TESTS/MKBIG.BAT
 	tools/sourceinfo.sh "$(SOURCE_URL)" "$(BUILD_ID)" | sed 's/$$/\r/' > $(DIST_STAGE)/SOURCE.TXT
 	sed 's/$$/\r/' LICENSE > $(DIST_STAGE)/LICENSE.TXT
 	sed 's/$$/\r/' THIRD_PARTY.md > $(DIST_STAGE)/THIRDPTY.TXT

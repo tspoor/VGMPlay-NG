@@ -419,7 +419,7 @@ Cleanup is idempotent and guarded against re-entry. A hard CPU lock-up cannot be
 
 | # | Risk / question | Mitigation / how resolved |
 |---|---|---|
-| R1 | Worst-case IRQ0 latency on z486 during IDE (HPS-backed) and MISTERFS I/O is unknown. **Phase 2 data (z486):** 10-20 us typical, max 156 us while loading a 539 KB VGZ from disk; no drift over 80 s. MISTERFS drives not yet measured. | Measure with an instrumented build: latch the PIT in the ISR, histogram the lateness. Phase 0 data point: one status read from 388h takes about 236 ns on z486. If the latency is large, the timeline still catches up without drift. |
+| R1 | Worst-case IRQ0 latency on z486 during IDE (HPS-backed) and MISTERFS I/O is unknown. **Phase 2 data (z486):** 10-20 us typical, max 156 us while loading a 539 KB VGZ from disk; no drift over 80 s. MISTERFS drives not yet measured. | Measure with an instrumented build: latch the PIT in the ISR, histogram the lateness. Phase 0 data point: one status read from 388h takes about 236 ns on z486. If the latency is large, the timeline still catches up without drift. **rc1 (z486):** the timeline does catch up after late ticks, but ticks merged while one interrupt ran longer than two ticks were lost for good (up to 0.7 % slow on a busy track, and the BIOS clock fell behind). Fixed with a per-tick time budget: a write burst is spread over ticks (`play_tick()` in `app/player.c`). |
 | R2 | DPMI reflection overhead and behaviour under JEMM/EMM386 (V86 mode) versus a clean boot. | Benchmark CWSDPMI, CWSDPR0 and HDPMI32, each with and without EMM386. Document the recommended config. |
 | R3 | Emulator differences in PIT mode-2 reload (scheduler B). | **Closed (Phase 3):** scheduler B is not implemented (see §6.3 decision), so this no longer applies. |
 | R4 | OPL3 FPGA sounds different from a real YMF262 (envelope/rhythm details). | Out of our control. Compare against Nuked-OPL3 renders and report upstream. Phase 1 on z486: small audible differences remain with correct write delays; the user attributes them to the FPGA OPL3 (by ear, not yet compared against a render). |
@@ -491,7 +491,7 @@ Cleanup is idempotent and guarded against re-entry. A hard CPU lock-up cannot be
 | **3. Timing refinement** | Scheduler B (if R3 allows), fade-out, pause via shadow, optional seek | AC1 (B) on all environments, or a documented decision to stay on A. *Result: decision to stay on A (§6.3); fade, pause and seek implemented.* |
 | **4. UI** | Text-mode framework, browser with incremental scan, now-playing, LFN detection/status | AC2 on z486. *Implemented: see §6.9 notes.* |
 | **5. Playlists** | Editor, M3U load/save, relative resolve, 8.3 save option, shuffle/repeat, error skipping | AC9, M3U compatibility suite. *Implemented: `lib/playlist.c` (M3U, order), UI playlist pane; see §6.8 notes.* |
-| **6. Release** | Docs (install for FreeDOS and z486, config reference, licences), binary zip, performance report clearly marked as emulator or hardware | All ACs pass, with verification environment stated |
+| **6. Release** | Docs (install for FreeDOS and z486, config reference, licences), binary zip, performance report clearly marked as emulator or hardware | All ACs pass, with verification environment stated. *Released as 1.0.0: `docs/MANUAL.TXT`, `docs/PERFORMANCE.md` (figures and AC status by environment), PIT channel 2 stopwatch for `/STATS`; the z486 runs found lost ticks on write bursts and fade steps, both fixed (per-tick budget, TL cache); all ACs met on the z486.* |
 
 ---
 

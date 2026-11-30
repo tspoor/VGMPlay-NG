@@ -1,0 +1,365 @@
+VGMPlay-NG - user manual
+========================
+
+VGMPlay-NG plays VGM and VGZ music files on real OPL2 and OPL3 sound
+hardware under DOS. It was written for the MiSTer z486 core running
+FreeDOS, and also runs on other 486-class PCs with an AdLib, Sound Blaster
+or compatible OPL card. The music is played by the sound chip itself;
+there is no software emulation.
+
+VGMPlay-NG is an independent project. It is not affiliated with VGMPlay
+or its author ValleyBell and shares no code with it.
+
+
+Contents
+--------
+
+  1. What you need
+  2. Installing
+  3. Checking the machine with VGMPROBE
+  4. Browsing and playing
+  5. Playlists
+  6. Playing from the command line
+  7. Settings (VGMPNG.CFG and options)
+  8. Write delays and the z486
+  9. Test files
+ 10. Problems and solutions
+ 11. Limits
+ 12. Licence and source code
+
+
+1. What you need
+----------------
+
+- A 486 or later (no CPUID or FPU needed), or the MiSTer z486 core.
+- DOS: FreeDOS 1.3/1.4 is what it was tested on. MS-DOS should work but
+  was not tested.
+- An OPL2 (YM3812) or OPL3 (YMF262) at port 388h (or another port, see
+  the PORT setting). On the z486, set the OPL to OPL3 in the core's OSD
+  menu; OPL2 mode also works, but plays OPL3 music on one bank only.
+- About 2 MB of free extended memory plus twice the size of the largest
+  (unpacked) track.
+- Optional: long file names (DOSLFN, or a DOS with built-in LFN support).
+  Without them, 8.3 names are shown and used.
+
+VGMPNG.EXE is a 32-bit DPMI program. CWSDPMI.EXE (included) provides DPMI
+when no other DPMI host is loaded. It was tested with CWSDPMI r7 without a
+memory manager; other DPMI hosts and EMM386/JEMM have not been tested.
+
+
+2. Installing
+-------------
+
+Unpack the zip into a directory of its own, for example C:\VGMPNG, and
+keep these files together:
+
+  VGMPNG.EXE    the player
+  CWSDPMI.EXE   DPMI host (started automatically)
+  VGMPNG.CFG    settings (optional; everything in it is commented out)
+  VGMPROBE.EXE  hardware check (optional)
+  TESTS\        generated test files (optional)
+
+MANUAL.TXT, LICENSE.TXT, THIRDPTY.TXT, CWSDPMI.DOC, SOURCE.TXT and
+BUILDINF.TXT are documentation only.
+
+To start the player from anywhere, add the directory to the PATH in
+FDAUTO.BAT (FreeDOS) or AUTOEXEC.BAT:
+
+  SET PATH=%PATH%;C:\VGMPNG
+
+For long file names on FreeDOS, load DOSLFN first (LH DOSLFN). The title
+line of the player shows "LFN on" when long names are available on the
+current drive.
+
+MiSTer z486:
+
+- In the OSD, select OPL3 for the FM mode.
+- Port 388h is the safe choice. Ports 220h-22Fh can also reach the OPL,
+  but on core builds with CMS (Game Blaster) enabled, 220h-227h go to the
+  CMS chips instead.
+- The player detects the core and uses the write delays it needs (see
+  section 8); nothing has to be set.
+- Folders shared from the MiSTer (MISTERFS drives) have not been tested.
+
+
+3. Checking the machine with VGMPROBE
+-------------------------------------
+
+  VGMPROBE                 check with the OPL at 388h
+  VGMPROBE /P:220          check the OPL at 220h
+  VGMPROBE /NOZ486         do not read the z486 signature ports
+  VGMPROBE > PROBE.TXT     save the report in a file
+
+VGMPROBE reports the CPU, DPMI host, free memory, long file name support,
+whether the z486 core was found, the OPL type at the port, the speed of
+port reads and a timer check. "OPL3" or "OPL2" on the OPL line means the
+player will work at that port.
+
+
+4. Browsing and playing
+-----------------------
+
+  VGMPNG                   browse from the current directory
+  VGMPNG C:\MUSIC          browse from C:\MUSIC
+
+The screen has three parts:
+
+- Left: folders, music files (.VGM, .VGZ), playlists (.M3U) and drives.
+- Right: the playlist.
+- Bottom: "Now playing" with the title, game, system and author from the
+  file's tag, the chip, the file format, the output and the loop; then
+  the progress bar, messages and the keys for the active side.
+
+Tab switches between the file list and the playlist.
+
+Keys in the file list:
+
+  Enter          open a folder or drive; play a file (the rest of its
+                 folder follows); load a playlist
+  Ins or +       add the file, all music files in the folder, or the
+                 entries of a playlist, to the playlist
+  Backspace      go to the parent folder
+
+Keys in the playlist:
+
+  Enter          play from this entry
+  Del or -       remove the entry
+  Ctrl+Up/Down   move the entry (or [ and ])
+  F8             clear the playlist (asks first)
+
+Keys everywhere:
+
+  Up/Down, PgUp/PgDn, Home/End   move in the list
+  Space          pause / continue
+  Left / Right   10 seconds back / forward
+  N / P          next / previous track
+  S              stop
+  F              shuffle on/off
+  R              repeat: off, all, one
+  F2             save the playlist
+  Esc            quit (the DOS screen comes back as it was)
+
+Names and tags that are too long scroll slowly; other long names in the
+lists end in a >> mark. Files that cannot be played are skipped and marked
+"!" in the playlist; after 10 failures in a row, playback stops. Music
+keeps playing while folders are read, files are loaded and playlists are
+saved.
+
+Looped tracks play the loop twice (LOOPS setting) and then fade out over
+5 seconds (FADE setting). Tracks without a loop play to their end.
+
+Pausing turns the sounding notes down and stops the music; notes that
+were sounding keep fading naturally while paused. After a jump with
+Left/Right, notes that sound at the new position start again from their
+beginning.
+
+
+5. Playlists
+------------
+
+Playlists are M3U files. Press F2 to save the playlist: type a name (the
+suggested name disappears as soon as you type) or edit it; ".m3u" is added
+when the name does not end in it. Saving over an existing file asks first. When
+you quit with unsaved changes, VGMPNG reminds you.
+
+A playlist does not have to be in the same folder as the music:
+
+- Files in the playlist's folder or below it are saved with a relative
+  path (for example SONIC\TRACK01.VGZ), so the playlist and the music can
+  be moved together.
+- Other files are saved with their full path (C:\MUSIC\TRACK01.VGZ).
+
+Long names are saved as they are. Set M3USHORT = YES (or use /M3USHORT)
+to save 8.3 names instead, for playlists that must also work without
+DOSLFN.
+
+Playlists made by other programs (Winamp, foobar2000, VLC, the vgmrips
+packs) can be loaded: #EXTM3U/#EXTINF, relative and absolute paths, "\"
+or "/", Windows or Unix line ends and a UTF-8 byte-order mark are all
+understood. Internet addresses are skipped.
+
+
+6. Playing from the command line
+--------------------------------
+
+With file names or playlists, VGMPNG plays them in order with plain text
+output instead of the screen:
+
+  VGMPNG SONG.VGZ                  play one file
+  VGMPNG A.VGZ B.VGZ C.VGM         play several files
+  VGMPNG *.VGZ                     play all VGZ files in the folder
+  VGMPNG LIST.M3U                  play a playlist
+  VGMPNG /SHUFFLE /REPEAT:ALL LIST.M3U
+  VGMPNG /L:0 SONG.VGM             loop forever (Esc stops)
+  VGMPNG /START:60 /TIME:30 SONG.VGZ   play from 1:00 for 30 seconds
+  VGMPNG /?                        list all options
+
+Keys: Esc or Q quits, N goes to the next file, Space pauses, Left/Right
+jump 10 seconds. Ctrl-C and Ctrl-Break also stop cleanly.
+
+Exit codes (for batch files): 0 = all played, 1 = at least one file
+could not be played (or no OPL was found), 2 = wrong option or setting.
+
+/STATS prints timing figures after each track: the delay before the timer
+interrupt was handled, the time spent in it, the average and the busiest
+one-second load, ticks that were lost, the gap between tracks, memory use,
+and the music time compared with the PC's clock (RTC). These are for
+checking a machine; they are not needed for listening.
+
+/DUMP:file writes the register writes of a file to a text file instead of
+playing it (see section 9).
+
+
+7. Settings (VGMPNG.CFG and options)
+------------------------------------
+
+VGMPNG reads VGMPNG.CFG from the current directory, or else from the
+directory VGMPNG.EXE is in. Command-line options override it. /CFG:file
+reads another file, /NOCFG reads none. In the file, each line is
+"name = value"; everything after ";" or "#" is a comment. An unknown
+name or value stops the program with the line number.
+
+  Setting    Option        Values (default first)
+  ---------  ------------  -----------------------------------------------
+  PORT       /P:hhh        388 - OPL base port in hex
+  LOOPS      /L:n          2 - how often the loop is played; 0 = forever
+  FADE       /FADE:s       5 - fade-out after the last loop in seconds;
+                           0 = stop at once
+  START      /START:s      0 - start each track at this second
+  TIME       /TIME:s       0 - stop each track after this many seconds;
+                           0 = no limit
+  SHUFFLE    /SHUFFLE      NO - random order (each track once per round)
+  REPEAT     /REPEAT:x     OFF, ALL or ONE
+  M3USHORT   /M3USHORT     NO - save playlists with 8.3 paths
+  PAN        /PAN:x        STEREO (two-chip files: chip 1 left, chip 2
+                           right) or CENTRE
+  HW         /HW:x         AUTO (detect), OPL2 or OPL3
+  DELAY      /DELAY:x      AUTO, Z486, OPL3, OPL2, NONE, a,d or IO:a,d
+                           (see section 8)
+  HZ         /HZ:n         4403 - timer rate, 1000-18000 Hz
+  MAXMB      /MAXMB:n      32 - largest track accepted, in MB unpacked
+  Z486       /NOZ486       YES - look for the z486 core (ports 888Ah-888Fh)
+  STATS      /STATS        NO - print timing statistics (command line)
+
+For YES/NO settings, YES, ON and 1 mean yes. In the option form, a switch
+on its own (/SHUFFLE) means yes.
+
+
+8. Write delays and the z486
+----------------------------
+
+An OPL needs a short pause after each register write. Too short, and
+notes go missing; too long, and busy music uses more CPU time.
+
+  AUTO   the default: Z486 on the z486 core, otherwise OPL3 or OPL2
+         timing according to the detected chip
+  Z486   3 us after the register number and 3 us after the value. The
+         z486 core loses writes that come closer than about 1.9 us.
+  OPL3   about 1 us each (a real YMF262)
+  OPL2   4 us and 24 us (a real YM3812, as in the Yamaha manual)
+  NONE   no pause (for testing only)
+  a,d    a and d microseconds, for example /DELAY:3,3
+  IO:a,d a and d reads of the status port. Each read takes about 0.24 us
+         on the z486; use this to find the smallest safe value on one
+         machine.
+
+All waits except IO:a,d are timed with the PC's timer chip, so they do
+not depend on the CPU speed setting of the z486.
+
+
+9. Test files
+-------------
+
+The TESTS folder contains generated files:
+
+  METRO.VGM     a click every second, a higher click every 10 seconds.
+                VGMPNG /STATS /L:6 TESTS\METRO.VGM plays one minute and
+                compares the music with the PC's clock.
+  LONG.VGZ      5 minutes of busy OPL3 music, for load measurements.
+  DUAL2.VGM     two YM3812 chips (left and right).
+  OPL2LOOP, OPL3, OPL1, DUAL3, Y8950
+                short files for the chip types.
+  BAD_*.VGM/VGZ, V150.VGM
+                damaged files: the player must report them and go on.
+  *.REF, *.R2   the expected /DUMP output (loop count 2; .R2 with /HW:OPL2).
+  EXPECT.TXT    what should happen with each damaged file.
+
+To check the player on a machine:
+
+  VGMPNG /DUMP:X.TXT TESTS\OPL3.VGM
+  FC X.TXT TESTS\OPL3.REF
+
+FC should report no differences.
+
+
+10. Problems and solutions
+--------------------------
+
+"no OPL found at 388h"
+  Check that the sound card or the z486 OSD has the OPL enabled. Try
+  VGMPROBE /P:220 to find it at another port, then set PORT in
+  VGMPNG.CFG.
+
+Notes are missing or the music sounds broken
+  The write delays may be too short for the chip. Try /DELAY:OPL2. On the
+  z486 the default (Z486) should be complete; please report a file that
+  is not.
+
+OPL3 music sounds thin or half the instruments are missing
+  The OPL is in OPL2 mode (on the z486: OSD setting). The player then
+  plays only the first half of the OPL3 and says so.
+
+Long file names are not shown
+  Load DOSLFN (or use a DOS with LFN support). The title line shows
+  "LFN on" or "LFN off" for the current drive.
+
+A track stops without fading out
+  Only tracks with a loop fade out; a track without a loop plays to its
+  own end. The "Loop" information under "Now playing" shows whether the
+  track has a loop.
+
+"Load error" or "!" in the playlist
+  The file is missing, damaged, not a VGM/VGZ file, or bigger than MAXMB.
+  The message line gives the reason.
+
+The program stopped and the PC hangs
+  Please report it with the file name and the VGMPROBE output. On every
+  normal exit, Esc, Ctrl-C, Ctrl-Break or error, the player puts the
+  timer, the interrupt handler, the sound chip and the screen back as
+  they were.
+
+
+11. Limits
+----------
+
+- Only the OPL family is played: YM3526 (OPL), YM3812 (OPL2), Y8950 (only
+  its FM part; the ADPCM samples are ignored) and YMF262 (OPL3). Other
+  chips in a file are ignored.
+- Files with two OPL2-family chips are played on one OPL3, left and
+  right. On an OPL2 only the first chip is played. Of two YMF262 chips,
+  only the first is played.
+- Without an OPL3, OPL3 files play their first half only.
+- Tracks up to MAXMB (32 MB unpacked by default).
+- The fade-out applies only to looped tracks.
+- The z486's OPL3 is an FPGA re-implementation (by Greg Taylor). It
+  sounds very close to a real YMF262, but small differences in some
+  instruments are the chip's, not the player's. It also plays about
+  0.07 % fast compared with a real chip.
+
+
+12. Licence and source code
+---------------------------
+
+Copyright (C) 2026 Toshio Spoor.
+
+VGMPlay-NG is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version. It is distributed in the hope that it will be
+useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE.TXT.
+
+SOURCE.TXT gives where the source code of this exact build can be found.
+THIRDPTY.TXT lists the other components and their licences: zlib (zlib
+licence) and CWSDPMI (redistributed unmodified; its source is available
+as described in CWSDPMI.DOC).

@@ -793,11 +793,14 @@ static void draw_bottom(void)
         timer_get_stats(&ts);
         sum = ((uint64_t)ts.dur_sum_hi << 32) | ts.dur_sum_lo;
         clk = (uint64_t)ts.ticks * ts.divisor;
-        snprintf(b, sizeof(b), "  ISR latency max %lu us, ISR max %lu us, load %lu.%02lu %%",
+        snprintf(b, sizeof(b), "  latency max %lu us, ISR max %lu us, load %lu.%02lu %%, peak %lu.%02lu %%, lost %lu%s",
                  (unsigned long)(tb_pit_to_ns(ts.lat_max) / 1000),
                  (unsigned long)(tb_pit_to_ns(ts.dur_max) / 1000),
                  (unsigned long)(clk ? sum * 100 / clk : 0),
-                 (unsigned long)(clk ? (sum * 10000 / clk) % 100 : 0));
+                 (unsigned long)(clk ? (sum * 10000 / clk) % 100 : 0),
+                 (unsigned long)(ts.win_clk ? (uint64_t)ts.win_max * 100 / ts.win_clk : 0),
+                 (unsigned long)(ts.win_clk ? ((uint64_t)ts.win_max * 10000 / ts.win_clk) % 100 : 0),
+                 (unsigned long)ts.lost, ts.ch2 ? "" : " (ch0)");
         scr_put(0, y, SCR_COLS, A_DIM, b);
     } else {
         scr_put(0, y, SCR_COLS, msg_err ? A_ERR : A_TEXT, msg);

@@ -42,6 +42,16 @@ uint32_t pit_elapsed_p(uint16_t start, uint16_t now);
 /* A raw mode-2 count as a value in 1..period. */
 uint32_t pit_count_norm(uint16_t c);
 
+/* Channel 2 as a free-running stopwatch (mode 2, period 65536, ~54.9 ms),
+ * for /STATS only. pit2_start() opens the gate (port 61h bit 0) with the
+ * speaker output off (bit 1 = 0) and checks that the counter runs; it
+ * returns 0, or -1 if channel 2 does not count (then nothing is changed).
+ * pit2_stop() restores port 61h. pit2_read() is interrupt-safe; elapsed
+ * clocks between two reads are (uint16_t)(start - now). */
+int      pit2_start(void);
+void     pit2_stop(void);
+uint16_t pit2_read(void);
+
 /* Elapsed-time stopwatch for the 65536 period (intervals up to ~54.9 ms). */
 static inline uint16_t pit_elapsed(uint16_t start, uint16_t now)
 {

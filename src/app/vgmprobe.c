@@ -24,10 +24,7 @@
 #include "sys/z486.h"
 #include "dev/opl_detect.h"
 
-#ifndef VGM_BUILD_ID
-#define VGM_BUILD_ID "unknown"
-#endif
-#define VGM_VERSION "0.0.0-phase0"
+#include "app/version.h"
 
 extern int _8087;   /* DJGPP libc: 0 = no FPU, otherwise 287/387 */
 
@@ -125,6 +122,48 @@ static void report_opl(uint16_t base)
            (unsigned long)(od.in_ns_x10 / 10), (unsigned long)(od.in_ns_x10 % 10));
 }
 
+/* DOS time of day against the RTC (AC7: after a long session the DOS clock,
+ * which counts timer ticks, must still agree with the RTC). Read just after
+ * the RTC second changes, so the two differ by the DOS clock's error plus at
+ * most ~0.1 s. */
+static long rtc_secs(void)
+{
+    __dpmi_regs r;
+    memset(&r, 0, sizeof(r));
+    r.h.ah = 0x02;
+    __dpmi_int(0x1A, &r);
+    if (r.x.flags & 1)
+        return -1;
+#define BCD(x) ((((x) >> 4) & 0x0F) * 10 + ((x) & 0x0F))
+    return BCD(r.h.ch) * 3600L + BCD(r.h.cl) * 60L + BCD(r.h.dh);
+#undef BCD
+}
+
+static void report_clock(void)
+{
+    __dpmi_regs r;
+    long s0 = rtc_secs(), s, dos_cs, d;
+    int n = 0;
+
+    if (s0 < 0) {
+        printf("Clock      : RTC not readable\n");
+        return;
+    }
+    do {
+        s = rtc_secs();
+    } while (s == s0 && ++n < 2000000);
+    memset(&r, 0, sizeof(r));
+    r.h.ah = 0x2C;
+    __dpmi_int(0x21, &r);
+    dos_cs = (r.h.ch * 3600L + r.h.cl * 60L + r.h.dh) * 100L + r.h.dl;
+    d = dos_cs - s * 100L;                      /* hundredths, DOS - RTC */
+    if (d > 4320000L) d -= 8640000L;            /* across midnight */
+    if (d < -4320000L) d += 8640000L;
+    printf("Clock      : DOS %02d:%02d:%02d, RTC %02ld:%02ld:%02ld, DOS %s RTC by %ld.%02ld s\n",
+           r.h.ch, r.h.cl, r.h.dh, s / 3600, (s / 60) % 60, s % 60,
+           d < 0 ? "behind" : "ahead of", (d < 0 ? -d : d) / 100, (d < 0 ? -d : d) % 100);
+}
+
 int main(int argc, char **argv)
 {
     uint16_t base = 0x388;
@@ -162,6 +201,7 @@ int main(int argc, char **argv)
     rc = pit_ch0_mode();
     printf("PIT start  : mode %d (%s)\n", rc,
            (rc & 3) == 3 ? "BIOS default" : "NOT the BIOS default");
+    report_clock();
 
     pit_init();
     if (do_opl)

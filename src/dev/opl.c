@@ -35,12 +35,28 @@ void opl_open(opl_t *o, uint16_t base, int opl3, opl_delay_t delay, unsigned a, 
     }
     o->arg_a = (uint16_t)a;
     o->arg_d = (uint16_t)d;
+    memset(o->tl_hw, 0xFF, sizeof(o->tl_hw));
+}
+
+static int is_tl(uint8_t reg)
+{
+    return reg >= 0x40 && reg <= 0x55 && (reg & 7) < 6;
 }
 
 /* One register write to the chip, with the configured delays. No shadow update. */
 static void hw_write(opl_t *o, unsigned bank, uint8_t reg, uint8_t val)
 {
     uint16_t port = (uint16_t)(o->base + (bank << 1));
+    if (is_tl(reg)) {
+        if (bank && !(o->shadow[1][0x05] & 1)) {
+            /* NEW = 0 (or not known to be 1): the chip may take a bank-1
+             * write as bank 0, so neither copy can be trusted. */
+            o->tl_hw[0][reg - 0x40] = 0xFFFF;
+            o->tl_hw[1][reg - 0x40] = 0xFFFF;
+        } else {
+            o->tl_hw[bank][reg - 0x40] = val;
+        }
+    }
     if (o->delay == OPL_DELAY_IO) {
         unsigned i;
         io_out8(port, reg);
@@ -64,22 +80,32 @@ static int nbanks(const opl_t *o)
     return o->opl3 ? 2 : 1;
 }
 
-static int is_tl(uint8_t reg)
-{
-    return reg >= 0x40 && reg <= 0x55 && (reg & 7) < 6;
-}
-
 /* Write every operator's TL from the shadow, with the attenuation on carriers. */
-static void apply_tl(opl_t *o)
+/* Send the TL registers whose attenuated value differs from what the chip
+ * holds, at most max_writes of them. Returns 1 if more remain. */
+static int apply_tl(opl_t *o, unsigned max_writes)
 {
     int b, i;
+    unsigned n = 0;
     for (b = 0; b < nbanks(o); b++)
         for (i = 0; i < 18; i++) {
             uint8_t r = (uint8_t)(0x40 + op_ofs[i]), v = o->shadow[b][r];
             if (o->att && oplvol_is_carrier((const uint8_t (*)[256])o->shadow, b, op_ofs[i]))
                 v = oplvol_tl(v, o->att);
+            if (o->tl_hw[b][r - 0x40] == v)     /* a fade step changes only the carriers */
+                continue;
+            if (n == max_writes)
+                return 1;
             hw_write(o, (unsigned)b, r, v);
+            n++;
         }
+    o->tl_dirty = 0;
+    return 0;
+}
+
+int opl_update_tl(opl_t *o, unsigned max_writes)
+{
+    return o->tl_dirty ? apply_tl(o, max_writes) : 0;
 }
 
 void opl_write(void *dev, uint8_t bank, uint8_t reg, uint8_t val)
@@ -95,7 +121,7 @@ void opl_write(void *dev, uint8_t bank, uint8_t reg, uint8_t val)
         val = oplvol_tl(val, o->att);
     hw_write(o, bank, reg, val);
     if (o->att && oplvol_affects_carriers(bank, reg))
-        apply_tl(o);                    /* the set of carriers may have changed */
+        o->tl_dirty = 1;                /* the set of carriers may have changed */
 }
 
 void opl_write_shadow(void *dev, uint8_t bank, uint8_t reg, uint8_t val)
@@ -114,7 +140,17 @@ void opl_set_atten(opl_t *o, unsigned att)
     if (att == o->att)
         return;
     o->att = (uint8_t)att;
-    apply_tl(o);
+    apply_tl(o, ~0u);
+}
+
+void opl_set_atten_lazy(opl_t *o, unsigned att)
+{
+    if (att > 63)
+        att = 63;
+    if (att == o->att)
+        return;
+    o->att = (uint8_t)att;
+    o->tl_dirty = 1;
 }
 
 /* Silence without touching the shadow: fastest release, key off, rhythm off. */

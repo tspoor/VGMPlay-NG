@@ -35,9 +35,16 @@ typedef struct {
     uint32_t dur_max;           /* max callback time in PIT clocks */
     uint32_t dur_sum_lo, dur_sum_hi;    /* total callback time (64-bit) */
     uint32_t lat_hist[TIMER_HIST_BINS]; /* latency histogram, see timer_hist_label() */
+    uint32_t ch2;               /* 1: times from the PIT channel 2 stopwatch (not
+                                   limited to one tick); 0: from channel 0 */
+    uint32_t lost;              /* ticks that were never handled (ch2 only) */
+    uint32_t win_max;           /* most callback time in one ~1 s window, PIT clocks */
+    uint32_t win_clk;           /* length of that window in PIT clocks (0: none yet) */
 } timer_stats_t;
 
-/* stats: also measure entry latency and callback time (costs 2 PIT reads per tick). */
+/* stats: also measure entry latency and callback time (costs 2-4 PIT reads
+ * per tick). PIT channel 2 is used as a stopwatch when it works, so that
+ * long callbacks and late or lost ticks are measured beyond one tick. */
 int         timer_start(uint32_t divisor, timer_tick_fn fn, int stats);
 void        timer_stop(void);
 int         timer_running(void);

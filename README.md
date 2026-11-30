@@ -4,8 +4,10 @@ A native DOS VGM/VGZ player for real OPL2/OPL3 hardware, targeting the MiSTer z4
 
 *An independent project: not affiliated with VGMPlay or its author ValleyBell, and it shares no code with it.*
 
-**Status: Phase 5 (playlists).** Started without file names, `VGMPNG.EXE` opens a file browser with a playlist and a now-playing panel; with file names or M3U playlists it plays them with plain text output. It plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips on one OPL3. Tracks start before they are fully unpacked, the next file loads in the background, looped tracks fade out, and playback can be paused and moved forward or back. Playlists are M3U files, with shuffle and repeat. `VGMPROBE.EXE` reports the environment.
+**Status: version 1.0.0**, verified on the MiSTer z486 core (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)). Started without file names, `VGMPNG.EXE` opens a file browser with a playlist and a now-playing panel; with file names or M3U playlists it plays them with plain text output. It plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips on one OPL3. Tracks start before they are fully unpacked, the next file loads in the background, looped tracks fade out, and playback can be paused and moved forward or back. Playlists are M3U files, with shuffle and repeat. `VGMPROBE.EXE` reports the environment.
 
+- User manual: [docs/MANUAL.TXT](docs/MANUAL.TXT) (also in the zip)
+- Performance and acceptance status: [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
 - Architecture and plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Building: [docs/BUILD.md](docs/BUILD.md)
 - Verification log: [docs/VERIFICATION.md](docs/VERIFICATION.md)
@@ -67,7 +69,7 @@ VGMPNG /PAN:CENTRE DUAL.VGZ      two-chip files in the centre instead of left/ri
 VGMPNG /TIME:30 *.VGZ            at most 30 seconds per track
 VGMPNG /FADE:0 SONG.VGZ          no fade-out after the last loop (default 5 seconds)
 VGMPNG /START:60 SONG.VGZ        start at 1:00
-VGMPNG /STATS SONG.VGZ           timer latency, ISR load, gaps, memory and drift vs RTC
+VGMPNG /STATS SONG.VGZ           timer latency, ISR load (average and peak), lost ticks, gaps, memory, drift vs RTC
 VGMPNG /DUMP:OUT.TXT SONG.VGZ    write the register stream to a file instead of playing
 VGMPNG /?                        all options
 ```

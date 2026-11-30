@@ -19,16 +19,8 @@ Reported on the MiSTer z486 (2026-11-30): with one song the fade did not behave 
 3. **The fade starts late or early.** It starts after the counted loop passes (`vgm_play_samples`); a header with a wrong loop length or loop base/modifier would move it.
 4. **The fade ends in a jump.** The attenuation stops at -47 dB (TL 3Fh), then the track ends and the next track's reset silences the chip. With a very loud track or a quiet room this last step may be audible. Possible change: key off with a fast release at the end of the fade.
 5. **The track's own volume writes fight the fade.** Music writes to TL are attenuated as they arrive, so this should hold; a driver that rewrites TL very often would make a mistake here audible.
-
-## Measure ISR time and latency beyond one tick
-
-`/STATS` latency and ISR time are read from PIT channel 0 and cannot exceed one tick (227 µs). A free-running PIT channel 2 stopwatch (speaker output kept off) would show real values for long write bursts and late or lost ticks. Check that the z486 PIT implements channel 2, and fall back to the current method if not. See `docs/VERIFICATION.md`, "Limit of the /STATS latency and ISR-time figures".
-
-## Phase 6: release
-
-User documentation (install on FreeDOS and the z486, settings reference, licences), final zip built with `SOURCE_URL`, performance report with every figure marked as emulator or z486, final pass over the acceptance criteria (`docs/ARCHITECTURE.md` §8 and §10).
+6. **Fixed in 1.0.0, possibly related:** before 1.0.0 every fade step rewrote all 36 TL registers in one interrupt and lost a timer tick per step on the z486 (63 per fade). Check whether the problem still occurs with 1.0.0.
 
 ## Smaller items
 
 - The OPL reset between tracks takes 19 ms on the z486 (about 500 register writes with the z486 delay). Resetting only the registers the track used would shorten it.
-- GitHub Actions: the workflow has not been confirmed to pass on GitHub.

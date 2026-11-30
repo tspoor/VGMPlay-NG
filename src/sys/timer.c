@@ -29,6 +29,11 @@ static uint32_t         period;
 static uint32_t         bios_acc;
 static volatile timer_stats_t st;
 static volatile uint32_t total_ticks;     /* never reset while the program runs */
+static int              use_ch2;
+static uint16_t         prev_t2;          /* ch2 count at the previous entry */
+static uint32_t         prev_frac;        /* ch0 clocks since reload at that entry */
+static int              have_prev;
+static uint32_t         win_ticks, win_n, win_sum;
 
 extern void irq0_stub(void);
 
@@ -92,13 +97,34 @@ static void add64(volatile uint32_t *lo, volatile uint32_t *hi, uint32_t v)
 uint32_t irq0_handler(void)
 {
     if (do_stats) {
-        uint16_t c0 = pit_read(), c1;
-        uint32_t lat = period - pit_count_norm(c0), dur, us;
+        uint16_t c0 = pit_read(), t2 = use_ch2 ? pit2_read() : 0;
+        uint32_t frac = period - pit_count_norm(c0), lat = frac, dur, us, m = 1;
         int bin;
 
+        if (use_ch2) {
+            /* Reloads of channel 0 since the previous entry: more than one
+             * means ticks were merged while interrupts were held off. The
+             * tick handled now belongs to the oldest of them. */
+            if (have_prev) {
+                uint32_t x = (uint32_t)(uint16_t)(prev_t2 - t2) + prev_frac;
+                x = x > frac ? x - frac : 0;
+                m = (x + period / 2) / period;
+                if (m < 1)
+                    m = 1;
+                if (m > 1) {
+                    st.lost += m - 1;
+                    lat = frac + (m - 1) * period;
+                }
+            }
+            prev_t2 = t2;
+            prev_frac = frac;
+            have_prev = 1;
+        }
         tick_fn();
-        c1 = pit_read();
-        dur = pit_elapsed_p(c0, c1);
+        if (use_ch2)
+            dur = (uint16_t)(t2 - pit2_read());
+        else
+            dur = pit_elapsed_p(c0, pit_read());
         if (lat > st.lat_max) st.lat_max = lat;
         if (dur > st.dur_max) st.dur_max = dur;
         add64(&st.dur_sum_lo, &st.dur_sum_hi, dur);
@@ -106,6 +132,16 @@ uint32_t irq0_handler(void)
         bin = us < 5 ? 0 : us < 10 ? 1 : us < 20 ? 2 : us < 50 ? 3 :
               us < 100 ? 4 : us < 200 ? 5 : us < 500 ? 6 : 7;
         st.lat_hist[bin]++;
+
+        win_sum += dur;
+        win_n += m;
+        if (win_n >= win_ticks) {
+            if (win_sum > st.win_max)
+                st.win_max = win_sum;
+            st.win_clk = win_ticks * period;
+            win_n = 0;
+            win_sum = 0;
+        }
     } else {
         tick_fn();
     }
@@ -136,6 +172,12 @@ int timer_start(uint32_t divisor, timer_tick_fn fn, int stats)
     do_stats = stats;
     period = divisor;
     bios_acc = 0;
+    use_ch2 = 0;
+    have_prev = 0;
+    win_ticks = 1193182UL / divisor;
+    if (win_ticks < 1)
+        win_ticks = 1;
+    win_n = win_sum = 0;
 
     if (__dpmi_get_protected_mode_interrupt_vector(8, &old_vec) != 0)
         return -1;
@@ -152,6 +194,12 @@ int timer_start(uint32_t divisor, timer_tick_fn fn, int stats)
     running = 1;
     pit_set_divisor(divisor);
     irq_restore(f);
+    if (stats && pit2_start() == 0) {
+        f = irq_save();
+        use_ch2 = 1;
+        st.ch2 = 1;
+        irq_restore(f);
+    }
     return 0;
 }
 
@@ -165,7 +213,9 @@ void timer_stop(void)
     pit_set_divisor(65536);     /* mode 2, 18.2 Hz; pit_restore() later puts mode 3 back */
     __dpmi_set_protected_mode_interrupt_vector(8, &old_vec);
     running = 0;
+    use_ch2 = 0;
     irq_restore(f);
+    pit2_stop();
 }
 
 int timer_running(void)
@@ -187,9 +237,11 @@ void timer_get_stats(timer_stats_t *s)
 
 void timer_reset_stats(void)
 {
-    uint32_t f = irq_save(), d = st.divisor;
+    uint32_t f = irq_save(), d = st.divisor, c = st.ch2;
     memset((void *)&st, 0, sizeof(st));
     st.divisor = d;
+    st.ch2 = c;
+    win_n = win_sum = 0;
     irq_restore(f);
 }
 

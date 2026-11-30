@@ -42,28 +42,61 @@ static uint32_t       fade_start;       /* sample position where the fade begins
 static uint32_t       fade_len;         /* fade length in samples */
 static volatile unsigned fade_att;      /* current fade attenuation (0..63) */
 
+/* A burst of register writes is spread over several ticks rather than
+ * holding the interrupt for longer than a tick: commands run in small
+ * chunks, and the tick ends when less than a third of the period is left
+ * before the next reload (measured on PIT channel 0). Ticks are then never
+ * merged by the interrupt controller, so the timeline (and the BIOS clock,
+ * which this interrupt also drives) loses no time. Unused credit carries
+ * over, so the writes keep their order and the music catches up. On the
+ * z486 a chunk of 4 writes takes about 30 us. */
+#define TICK_CHUNK 4u
+
 static void play_tick(void)
 {
-    uint32_t start;
+    uint32_t start, left = 0, reserve;
+    uint16_t last = 0;
+    int timing = 0;
 
     if (!play_active || paused)
         return;
     credit += (int32_t)tick_period;
     start = eng.cmds;
+    reserve = tick_period / 3;
     while (credit > 0) {
         uint32_t used = eng.cmds - start, w;
         if (used >= MAX_CMDS_PER_TICK)
             break;                      /* continue on the next tick; the time is kept */
-        w = vgm_exec_run(&eng, MAX_CMDS_PER_TICK - used);
+        /* Most ticks run a few commands; the PIT is read only once a tick
+         * has used a chunk, so quiet ticks cost no port reads. */
+        if (used >= TICK_CHUNK) {
+            uint16_t now = pit_read();
+            if (!timing) {
+                left = pit_count_norm(now);     /* clocks until the next reload */
+                timing = 1;
+                if (left <= reserve)
+                    break;
+            } else {
+                uint32_t el = pit_elapsed_p(last, now);
+                if (el + reserve >= left)
+                    break;              /* out of time: continue on the next tick */
+                left -= el;
+            }
+            last = now;
+        }
+        w = vgm_exec_run(&eng, TICK_CHUNK);
         if (w == 0) {
             if (eng.state != VGM_RUNNING) {
                 play_active = 0;
                 end_tick = timer_ticks();
-            } else if (eng.stalled) {
+                break;
+            }
+            if (eng.stalled) {
                 credit = 0;             /* hold the timeline until data arrives */
                 stall_ticks++;
+                break;
             }
-            break;
+            continue;                   /* chunk used up in the middle of a burst */
         }
         credit -= (int32_t)tb_step(&tacc, w);
     }
@@ -77,9 +110,12 @@ static void play_tick(void)
             }
         } else if (att != fade_att) {
             fade_att = att;
-            opl_set_atten(&opl, att);
+            opl_set_atten_lazy(&opl, att);
         }
     }
+    /* At most this many TL writes per tick for fade steps (about 100 us on
+     * the z486); a step with 18 carriers is spread over three ticks. */
+    opl_update_tl(&opl, 6);
 }
 
 #define BARRIER() __asm__ __volatile__("" ::: "memory")

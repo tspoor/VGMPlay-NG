@@ -5,7 +5,9 @@
 #include "sys/pit.h"
 
 #define PIT_CH0   0x40
+#define PIT_CH2   0x42
 #define PIT_CMD   0x43
+#define SYS_CTRL  0x61              /* bit 0: ch2 gate, bit 1: speaker data */
 
 static int      pit_mode2;
 static uint32_t pit_per = 65536;
@@ -104,4 +106,61 @@ void pit_delay(uint32_t clocks)
         acc += pit_elapsed_p(last, now);
         last = now;
     }
+}
+
+static int     pit2_on;
+static uint8_t pit2_saved61;
+
+uint16_t pit2_read(void)
+{
+    uint8_t lo, hi;
+    uint32_t f = irq_save();
+    io_out8(PIT_CMD, 0x80);         /* counter latch command, ch2 */
+    lo = io_in8(PIT_CH2);
+    hi = io_in8(PIT_CH2);
+    irq_restore(f);
+    return (uint16_t)(lo | (hi << 8));
+}
+
+int pit2_start(void)
+{
+    uint32_t f;
+    uint16_t a, b, d;
+
+    if (pit2_on)
+        return 0;
+    f = irq_save();
+    pit2_saved61 = io_in8(SYS_CTRL);
+    io_out8(SYS_CTRL, (uint8_t)((pit2_saved61 & 0xFC) | 0x01));
+    io_out8(PIT_CMD, 0xB4);         /* ch2, lo/hi, mode 2, binary */
+    io_out8(PIT_CH2, 0);            /* 65536 */
+    io_out8(PIT_CH2, 0);
+    irq_restore(f);
+
+    /* The counter must advance by about as much as channel 0 in the same
+     * time; a missing or gated-off channel 2 reads constant or garbage. */
+    pit_delay(4);                   /* let the first count load */
+    a = pit2_read();
+    pit_delay(200);
+    b = pit2_read();
+    d = (uint16_t)(a - b);
+    if (d < 190 || d > 400) {
+        f = irq_save();
+        io_out8(SYS_CTRL, pit2_saved61);
+        irq_restore(f);
+        return -1;
+    }
+    pit2_on = 1;
+    return 0;
+}
+
+void pit2_stop(void)
+{
+    uint32_t f;
+    if (!pit2_on)
+        return;
+    f = irq_save();
+    io_out8(SYS_CTRL, (uint8_t)((io_in8(SYS_CTRL) & 0xFC) | (pit2_saved61 & 0x03)));
+    irq_restore(f);
+    pit2_on = 0;
 }

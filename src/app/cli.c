@@ -105,6 +105,16 @@ static void print_track_stats(const pl_status_t *s)
            (unsigned long)(tb_pit_to_ns(ts.dur_max) / 1000),
            (unsigned long)(total_clk ? sum * 100 / total_clk : 0),
            (unsigned long)(total_clk ? (sum * 10000 / total_clk) % 100 : 0));
+    if (ts.win_clk)
+        printf("Stats  : peak load %lu.%02lu %% (busiest ~1 s); ",
+               (unsigned long)((uint64_t)ts.win_max * 100 / ts.win_clk),
+               (unsigned long)(((uint64_t)ts.win_max * 10000 / ts.win_clk) % 100));
+    else
+        printf("Stats  : ");
+    if (ts.ch2)
+        printf("lost ticks %lu (stopwatch PIT ch2)\n", (unsigned long)ts.lost);
+    else
+        printf("stopwatch PIT ch0: latency and ISR time stop at one tick\n");
     printf("Stats  : latency");
     for (i = 0; i < TIMER_HIST_BINS; i++)
         printf(" %s:%lu", timer_hist_label((int)i), (unsigned long)ts.lat_hist[i]);
