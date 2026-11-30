@@ -365,6 +365,13 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
 - **Playlist editor:** add file / add marked files / add whole directory, remove, move up/down, clear, load/save.
 - **Modes:** sequential, shuffle (permutation, no repeats until exhausted), repeat-one, repeat-all.
 - **Failures:** missing, invalid or unsupported files are skipped automatically. A consecutive-failure limit prevents spinning through a playlist where every entry is bad.
+- **Phase 5 implementation notes:**
+  - `lib/playlist.c` (portable, host-tested): entries are separate heap strings (10,000 entries tested); paths are stored absolute with `/`; `path_normalize` resolves `.`/`..` and never goes above the root.
+  - Paths too long for DOS (≥ 260 bytes) are skipped and counted like URLs.
+  - 8.3 saving uses INT 21h AX=7160h CL=1 (`lfn_short_path`); without LFN services the path is written unchanged.
+  - `#EXTINF` lengths: kept from a loaded playlist; otherwise filled in (one pass, from the header) when the entry has played, else -1.
+  - Shuffle is a Fisher-Yates permutation started with the chosen entry; with repeat-all a new permutation starts each round, never with the entry that just played. Editing the playlist while it plays rebuilds the order around the playing entry; removing the playing entry continues with the entry that took its place.
+  - The CLI accepts M3U arguments (expanded in order) and honours `/SHUFFLE` and `/REPEAT`.
 
 ### 6.9 UI (80×25 text mode, optional 80×50)
 - Panes:
@@ -483,7 +490,7 @@ Cleanup is idempotent and guarded against re-entry. A hard CPU lock-up cannot be
 | **2. Robustness & mapping** | Progressive decode, preload slot, dual OPL2, Y8950 FM, OPL3-on-OPL2 fallback, delay profiles, z486 probe, config file | AC4, AC5, AC6 on z486 |
 | **3. Timing refinement** | Scheduler B (if R3 allows), fade-out, pause via shadow, optional seek | AC1 (B) on all environments, or a documented decision to stay on A. *Result: decision to stay on A (§6.3); fade, pause and seek implemented.* |
 | **4. UI** | Text-mode framework, browser with incremental scan, now-playing, LFN detection/status | AC2 on z486. *Implemented: see §6.9 notes.* |
-| **5. Playlists** | Editor, M3U load/save, relative resolve, 8.3 save option, shuffle/repeat, error skipping | AC9, M3U compatibility suite |
+| **5. Playlists** | Editor, M3U load/save, relative resolve, 8.3 save option, shuffle/repeat, error skipping | AC9, M3U compatibility suite. *Implemented: `lib/playlist.c` (M3U, order), UI playlist pane; see §6.8 notes.* |
 | **6. Release** | Docs (install for FreeDOS and z486, config reference, licences), binary zip, performance report clearly marked as emulator or hardware | All ACs pass, with verification environment stated |
 
 ---

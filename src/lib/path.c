@@ -113,3 +113,84 @@ int path_natcmp(const char *a, const char *b)
     }
     return *a ? 1 : *b ? -1 : 0;
 }
+
+int path_is_m3u(const char *name)
+{
+    size_t l = strlen(name);
+    const char *e;
+    if (l >= 6) {
+        e = name + l - 5;
+        if (e[0] == '.' && tolower((unsigned char)e[1]) == 'm' && tolower((unsigned char)e[2]) == '3' &&
+            tolower((unsigned char)e[3]) == 'u' && e[4] == '8')
+            return 1;
+    }
+    if (l < 5)
+        return 0;
+    e = name + l - 4;
+    return e[0] == '.' && tolower((unsigned char)e[1]) == 'm' && e[2] == '3' &&
+           tolower((unsigned char)e[3]) == 'u';
+}
+
+void path_normalize(char *path)
+{
+    char *p, *out, *end;
+    size_t r;
+
+    for (p = path; *p; p++)
+        if (*p == '\\')
+            *p = '/';
+    r = root_len(path);
+    end = path + strlen(path);          /* fixed: writing may overwrite the old terminator */
+    out = path + r;
+    p = path + r;
+    while (p < end) {
+        char *seg = p;
+        size_t n;
+        while (p < end && *p != '/')
+            p++;
+        n = (size_t)(p - seg);
+        if (p < end)
+            p++;
+        if (n == 0 || (n == 1 && seg[0] == '.'))
+            continue;
+        if (n == 2 && seg[0] == '.' && seg[1] == '.') {
+            int prev_up = out >= path + r + 3 && out[-1] == '/' && out[-2] == '.' && out[-3] == '.' &&
+                          (out == path + r + 3 || out[-4] == '/');
+            if (out > path + r && !prev_up) {   /* drop the previous component */
+                out--;
+                while (out > path + r && out[-1] != '/')
+                    out--;
+            } else if (r == 0) {                /* relative path: keep leading ".." components */
+                memmove(out, "../", 3);
+                out += 3;
+            }
+            continue;
+        }
+        memmove(out, seg, n);
+        out += n;
+        *out++ = '/';
+    }
+    if (out > path + r && out[-1] == '/')
+        out--;
+    *out = '\0';
+}
+
+const char *path_below(const char *path, const char *dir)
+{
+    size_t dl = strlen(dir);
+    size_t i;
+    while (dl > 0 && is_sep(dir[dl - 1]))
+        dl--;
+    for (i = 0; i < dl; i++) {
+        char a = path[i], b = dir[i];
+        if (!a)
+            return NULL;
+        if (is_sep(a) && is_sep(b))
+            continue;
+        if (tolower((unsigned char)a) != tolower((unsigned char)b))
+            return NULL;
+    }
+    if (!is_sep(path[dl]))
+        return NULL;
+    return path + dl + 1;
+}

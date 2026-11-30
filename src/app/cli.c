@@ -7,11 +7,14 @@
 #include <pc.h>
 #include <keys.h>
 #include <dpmi.h>
+#include <sys/stat.h>
 #include "app/cli.h"
 #include "app/options.h"
 #include "app/player.h"
 #include "app/version.h"
 #include "core/timebase.h"
+#include "lib/path.h"
+#include "lib/playlist.h"
 #include "sys/timer.h"
 
 static void fmt_time(char *buf, uint32_t samples)
@@ -130,18 +133,49 @@ static int keys(void)
     return K_NONE;
 }
 
-static int next_file(int argc, char **argv, int from)
+/* The files to play: arguments in order, M3U files expanded. */
+static int build_list(playlist_t *l, int argc, char **argv)
 {
-    for (; from < argc; from++)
-        if (opt_is_path_arg(argv[from]))
-            return from;
+    int i;
+    for (i = 1; i < argc; i++) {
+        char err[96];
+        int skipped = 0, n;
+        if (!opt_is_path_arg(argv[i]))
+            continue;
+        if (!path_is_m3u(argv[i])) {
+            plist_add(l, argv[i], NULL, -1);
+            continue;
+        }
+        {
+            char full[PATH_LEN];
+            _fixpath(argv[i], full);    /* absolute, so the entries are too */
+            n = plist_load_m3u(l, full, &skipped, err, sizeof(err));
+        }
+        if (n < 0)
+            printf("Error  : %s: %s\n", argv[i], err);
+        else
+            printf("List   : %s: %d entries%s\n", argv[i], n, skipped ? " (some lines skipped)" : "");
+    }
+    return l->n;
+}
+
+static int peek_next(const plorder_t *o)
+{
+    if (o->repeat == RPT_ONE)
+        return plorder_current(o);
+    if (o->pos + 1 < o->n)
+        return o->perm[o->pos + 1];
+    if (o->repeat == RPT_ALL && !o->shuffle)
+        return o->perm[0];
     return -1;
 }
 
 int cli_run(int argc, char **argv)
 {
     char msg[120], t1[16], t2[16];
-    int a, failures = 0, quit = 0, show = isatty(1), hw_opl3;
+    int a, failures = 0, quit = 0, show = isatty(1), hw_opl3, fails_in_row = 0;
+    playlist_t list;
+    plorder_t order;
     pl_status_t s;
 
     printf("VGMPlay-NG " VGM_VERSION " (build " VGM_BUILD_ID ")\n");
@@ -154,13 +188,20 @@ int cli_run(int argc, char **argv)
         printf("System : MiSTer z486 core detected\n");
     hw_opl3 = strncmp(player_output_desc(), "OPL3", 4) == 0;
 
-    for (a = next_file(argc, argv, 1); a >= 0 && !quit; a = next_file(argc, argv, a + 1)) {
+    plist_init(&list);
+    plorder_init(&order, timer_ticks() * 2654435761u + 1);
+    build_list(&list, argc, argv);
+    plorder_build(&order, list.n, opt.shuffle, opt.shuffle ? -1 : 0);
+    order.repeat = (repeat_t)opt.repeat;
+
+    for (a = plorder_current(&order); a >= 0 && !quit; ) {
         uint32_t last_shown = 0xFFFFFFFFUL, refresh = 0;
-        int started = 0, tags_shown = 0, k = K_NONE, n = next_file(argc, argv, a + 1);
+        int started = 0, tags_shown = 0, k = K_NONE, n = peek_next(&order);
+        const char *path = list.it[a].path;
 
         printf("\n");
-        player_play(argv[a]);
-        player_set_next(n >= 0 ? argv[n] : NULL);
+        player_play(path);
+        player_set_next(n >= 0 ? list.it[n].path : NULL);
         for (;;) {
             int ev = player_poll();
             uint32_t now = timer_ticks();
@@ -206,8 +247,13 @@ int cli_run(int argc, char **argv)
         }
 
         if (!started) {                 /* could not be loaded */
-            printf("Error  : %s: %s\n", argv[a], s.err);
+            printf("Error  : %s: %s\n", path, s.err);
             failures++;
+            if (++fails_in_row >= 10) {
+                printf("Error  : stopped after 10 failures in a row\n");
+                break;
+            }
+            a = plorder_next(&order, 1);
             continue;
         }
         if (show)
@@ -227,7 +273,16 @@ int cli_run(int argc, char **argv)
             print_track_stats(&s);
         if (k == K_QUIT)
             quit = 1;
+        if (s.state != PL_FAILED)
+            fails_in_row = 0;
+        else if (++fails_in_row >= 10) {
+            printf("Error  : stopped after 10 failures in a row\n");
+            break;
+        }
+        a = plorder_next(&order, k == K_NEXT);
     }
+    plist_clear(&list);
+    plorder_free(&order);
 
     if (opt.stats) {
         uint32_t music, tm;

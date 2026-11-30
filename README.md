@@ -2,7 +2,7 @@
 
 A native DOS VGM/VGZ player for real OPL2/OPL3 hardware, targeting the MiSTer z486 core running FreeDOS. It writes directly to the chip; there is no software emulation.
 
-**Status: Phase 4 (text-mode UI).** Started without file names, `VGMPNG.EXE` opens a file browser with a now-playing panel; with file names it plays them with plain text output, as before. It plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips on one OPL3. Tracks start before they are fully unpacked, the next file loads in the background, looped tracks fade out, and playback can be paused and moved forward or back. `VGMPROBE.EXE` reports the environment. Playlists (M3U) come in Phase 5.
+**Status: Phase 5 (playlists).** Started without file names, `VGMPNG.EXE` opens a file browser with a playlist and a now-playing panel; with file names or M3U playlists it plays them with plain text output. It plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips on one OPL3. Tracks start before they are fully unpacked, the next file loads in the background, looped tracks fade out, and playback can be paused and moved forward or back. Playlists are M3U files, with shuffle and repeat. `VGMPROBE.EXE` reports the environment.
 
 - Architecture and plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Building: [docs/BUILD.md](docs/BUILD.md)
@@ -18,26 +18,36 @@ VGMPNG                           browse from the current directory
 VGMPNG C:\MUSIC                  browse from C:\MUSIC
 ```
 
-The left side lists folders, `.vgm`/`.vgz` files and drives; the right side shows the GD3 tag, chip, format and loop of the playing track; the bottom lines show progress, messages and the keys. The title line shows the OPL in use and whether long file names are available on the current drive.
+The left side lists folders, music files, playlists (`.m3u`) and drives; the right side is the playlist. Below them, "Now playing" shows the GD3 tag, chip, format, output and loop of the playing track, then the progress, messages and the keys of the active side. The title line shows the OPL in use and whether long file names are available on the current drive. Tab switches between the file list and the playlist.
 
-| Key | Action |
+| Key | File list | Playlist |
+|---|---|---|
+| Enter | open a folder or drive; play a file (and the rest of its folder); load a playlist | play from this entry |
+| Ins or + | add the file, all music files of the folder, or the entries of a playlist | |
+| Del or - | | remove the entry |
+| Ctrl+Up/Down or [ ] | | move the entry |
+| F8 | | clear the playlist (asks first) |
+| Backspace | parent folder | |
+| Up/Down, PgUp/PgDn, Home/End | move | move |
+
+| Key | Anywhere |
 |---|---|
-| Up/Down, PgUp/PgDn, Home/End | move in the list |
-| Enter | open a folder or drive, or play a file |
-| Backspace | parent folder |
 | Space | pause / resume |
 | Left / Right | 10 seconds back / forward |
-| N / P | next / previous file |
+| N / P | next / previous |
 | S | stop |
+| F | shuffle on/off |
+| R | repeat: off, all, one |
+| F2 | save the playlist (type a name, or edit the suggested one; `.m3u` is added) |
 | Esc | quit (the DOS screen is restored) |
 
-Names and tags that are too long for their space scroll slowly; in the list, other long names end in `»`.
+Names and tags that are too long for their space scroll slowly; in the lists, other long names end in `»`. Files that cannot be played are skipped and marked `!` in the playlist; after 10 failures in a row playback stops. Music keeps playing while folders are read, files are loaded and playlists are saved.
 
-Playing a file makes the music files of its folder the play queue: playback continues through that folder in list order, also while you browse elsewhere, and skips files that cannot be played. Music keeps playing while folders are read and files are loaded.
+**Playlists (M3U).** Reading understands `#EXTM3U`/`#EXTINF`, absolute paths with a drive, paths from the root of the playlist's drive, and paths relative to the playlist's folder (with `..`), with `\` or `/`, CR LF or LF line ends and an optional UTF-8 byte-order mark; URLs are skipped. Saving writes paths relative to the playlist's folder when the file lies below it, absolute otherwise, with `\` and CR LF. Long names are saved as they are; set `m3ushort = yes` (or `/M3USHORT`) to save 8.3 names instead, for playlists that must also work without DOSLFN. Non-ASCII names are stored in the DOS code page.
 
 ## Playing files from the command line
 
-With file names, VGMPNG plays them in order with plain text output:
+With file names or `.m3u` playlists, VGMPNG plays them in order with plain text output (`/SHUFFLE` and `/REPEAT:ALL|ONE` apply):
 
 ```
 VGMPNG SONG.VGZ                  play with OPL detection at 388h, loop body twice

@@ -12,7 +12,8 @@
 #define DEFAULT_DIVISOR 271u            /* 1193182 / 271 = 4403 Hz, 227 us quantum */
 
 vgm_opts_t opt = {
-    0x388, 2, DEFAULT_DIVISOR, -1, 0, 0, 0, CHIPMAP_PAN_STEREO, 0, 1, 32, 0, 5, 0, NULL, 0, NULL
+    0x388, 2, DEFAULT_DIVISOR, -1, 0, 0, 0, CHIPMAP_PAN_STEREO, 0, 1, 32, 0, 5, 0, NULL, 0, NULL,
+    0, 0, 0
 };
 
 void opt_usage(void)
@@ -20,7 +21,7 @@ void opt_usage(void)
     puts("VGMPlay-NG " VGM_VERSION " (build " VGM_BUILD_ID ")\n"
          "Usage: VGMPNG [options]                      browse and play (text-mode UI)\n"
          "       VGMPNG [options] directory            browse starting in that directory\n"
-         "       VGMPNG [options] file.vgm|file.vgz [...]   play files, plain text output\n"
+         "       VGMPNG [options] file.vgm|.vgz|.m3u [...]  play files, plain text output\n"
          "  /P:hhh       OPL base port in hex (default 388)\n"
          "  /L:n         loop count, 0 = forever (default 2)\n"
          "  /FADE:s      fade out over s seconds after the last loop (default 5, 0 = off)\n"
@@ -31,6 +32,9 @@ void opt_usage(void)
          "               a,d (microseconds) or IO:a,d (status-port reads)\n"
          "  /HW:x        assume OPL2 or OPL3 instead of detecting it\n"
          "  /PAN:x       dual-chip files: STEREO (default) or CENTRE\n"
+         "  /SHUFFLE     play playlists in random order\n"
+         "  /REPEAT:x    OFF (default), ALL or ONE\n"
+         "  /M3USHORT    save playlists with 8.3 paths\n"
          "  /NOZ486      skip the z486 signature probe\n"
          "  /STATS       timer latency, ISR load, gaps, memory and drift vs RTC\n"
          "  /DUMP:file   write the register stream to a file, no playback\n"
@@ -122,6 +126,16 @@ int opt_set(const char *k, const char *v)
         return number(v, 60, &opt.fade);
     } else if (!strcasecmp(k, "START")) {
         return number(v, 86400, &opt.start);
+    } else if (!strcasecmp(k, "SHUFFLE")) {
+        opt.shuffle = is_true(v);
+    } else if (!strcasecmp(k, "REPEAT")) {
+        if (!v) return -1;
+        if (!strcasecmp(v, "OFF"))      opt.repeat = 0;
+        else if (!strcasecmp(v, "ALL")) opt.repeat = 1;
+        else if (!strcasecmp(v, "ONE")) opt.repeat = 2;
+        else return -1;
+    } else if (!strcasecmp(k, "M3USHORT")) {
+        opt.m3u_short = is_true(v);
     } else if (!strcasecmp(k, "MAXMB")) {
         if (number(v, 256, &n) != 0 || n < 1) return -1;
         opt.max_mb = n;

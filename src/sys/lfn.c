@@ -46,3 +46,34 @@ void lfn_query(char drive, lfn_info_t *li)
     dosmemget(tb + 16, sizeof(li->fs_name), li->fs_name);
     li->fs_name[sizeof(li->fs_name) - 1] = '\0';
 }
+
+int lfn_short_path(const char *in, char *out, size_t n)
+{
+    __dpmi_regs r;
+    unsigned long tb = __tb;
+    char buf[264];
+    size_t l = strlen(in), i;
+
+    if (l >= 260 || n < 2)
+        return -1;
+    for (i = 0; i <= l; i++)
+        buf[i] = in[i] == '/' ? '\\' : in[i];
+    dosmemput(buf, l + 1, tb);
+    memset(&r, 0, sizeof(r));
+    r.x.ax = 0x7160;
+    r.x.cx = 0x8001;                           /* CL=1: short path, CH=80h: no SUBST expansion */
+    r.x.ds = (unsigned short)(tb >> 4);
+    r.x.si = (unsigned short)(tb & 0x0F);
+    r.x.es = (unsigned short)(tb >> 4);
+    r.x.di = (unsigned short)((tb & 0x0F) + 264);
+    r.x.flags = 0x0001;
+    __dpmi_int(0x21, &r);
+    if ((r.x.flags & 0x0001) || r.x.ax == 0x7100)
+        return -1;
+    dosmemget(tb + 264, sizeof(buf), buf);
+    buf[sizeof(buf) - 1] = '\0';
+    if (strlen(buf) >= n)
+        return -1;
+    strcpy(out, buf);
+    return 0;
+}

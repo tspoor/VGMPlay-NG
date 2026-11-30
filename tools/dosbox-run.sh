@@ -49,5 +49,5 @@ $CMD
 exit
 EOF
 
-SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 \
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout -k 5 ${DOSBOX_TIMEOUT:-60} \
     dosbox-x -conf "$CONF" -nopromptfolder -fastlaunch >/dev/null 2>&1 || true

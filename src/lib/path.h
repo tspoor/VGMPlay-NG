@@ -23,6 +23,14 @@ const char *path_basename(const char *path);
 void        path_display(char *out, size_t n, const char *path);
 /* .vgm or .vgz, any case. */
 int         path_is_vgm(const char *name);
+/* .m3u or .m3u8, any case. */
+int         path_is_m3u(const char *name);
+/* In place: '\' -> '/', remove "." components and empty ones, resolve ".."
+ * (never above the root). "c:/a/./b/../c" -> "c:/a/c". */
+void        path_normalize(char *path);
+/* If 'path' lies below directory 'dir' (case-insensitive), the part after
+ * "dir/", else NULL. */
+const char *path_below(const char *path, const char *dir);
 /* Case-insensitive natural compare: digit runs compare by value. */
 int         path_natcmp(const char *a, const char *b);
 

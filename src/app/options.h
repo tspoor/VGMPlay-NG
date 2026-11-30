@@ -23,6 +23,9 @@ typedef struct {
     const char *dump;           /* /DUMP output file, NULL = play */
     int         cli;            /* /CLI: plain text output even without file arguments */
     const char *scrdump;        /* /SCRDUMP:file: UI screen as text at exit (tests) */
+    int         shuffle;        /* playlist order */
+    int         repeat;         /* repeat_t */
+    int         m3u_short;      /* save playlists with 8.3 paths */
 } vgm_opts_t;
 
 extern vgm_opts_t opt;

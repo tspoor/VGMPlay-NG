@@ -7,6 +7,7 @@
 #ifndef VGM_SYS_LFN_H
 #define VGM_SYS_LFN_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 typedef struct {
@@ -20,5 +21,9 @@ typedef struct {
 
 /* drive: 'A'..'Z', or 0 for the current drive. */
 void lfn_query(char drive, lfn_info_t *li);
+
+/* Short (8.3) form of an existing path via INT 21h AX=7160h CL=1. Returns 0,
+ * or -1 if LFN services are missing or the path does not exist. */
+int  lfn_short_path(const char *in, char *out, size_t n);
 
 #endif
