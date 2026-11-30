@@ -9,6 +9,7 @@ A native DOS VGM/VGZ player for real OPL2/OPL3 hardware, targeting the MiSTer z4
 - Architecture and plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Building: [docs/BUILD.md](docs/BUILD.md)
 - Verification log: [docs/VERIFICATION.md](docs/VERIFICATION.md)
+- Open items: [docs/TODO.md](docs/TODO.md)
 - Licences: [LICENSE](LICENSE) (GPL-3.0-or-later), [THIRD_PARTY.md](THIRD_PARTY.md)
 
 ## Licence
