@@ -2,6 +2,8 @@
 
 A native DOS VGM/VGZ player for real OPL2/OPL3 hardware, targeting the MiSTer z486 core running FreeDOS. It writes directly to the chip; there is no software emulation.
 
+*An independent project: not affiliated with VGMPlay or its author ValleyBell, and it shares no code with it.*
+
 **Status: Phase 5 (playlists).** Started without file names, `VGMPNG.EXE` opens a file browser with a playlist and a now-playing panel; with file names or M3U playlists it plays them with plain text output. It plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips on one OPL3. Tracks start before they are fully unpacked, the next file loads in the background, looped tracks fade out, and playback can be paused and moved forward or back. Playlists are M3U files, with shuffle and repeat. `VGMPROBE.EXE` reports the environment.
 
 - Architecture and plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
