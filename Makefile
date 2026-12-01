@@ -35,6 +35,11 @@ SOURCE_URL   ?=
 BUILD_ID     := $(shell git describe --always --dirty --tags 2>/dev/null || echo nogit)
 SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null || echo 1795996800)
 export SOURCE_DATE_EPOCH
+# The build ID is compiled into the programs, so objects must be rebuilt when
+# it changes (for example after a commit): tools/buildid.sh rewrites this
+# file only then, and every DOS object depends on it.
+BUILD_ID_FILE := build/buildid.txt
+BUILD_ID_SYNC := $(shell tools/buildid.sh $(BUILD_ID_FILE) "$(BUILD_ID)")
 
 WARN         := -Wall -Wextra -Wno-unused-parameter
 COMMON       := -std=gnu99 -O2 -fno-strict-aliasing -Isrc -I$(ZLIB_DIR) \
@@ -103,7 +108,7 @@ $(ZLIB_STAMP): $(ZLIB_TGZ)
 # tools/check486.sh (gate A) scans exactly the .s files that produce the objects.
 DOS_ASM      := $(DOS_OBJ:.o=.s)
 
-build/dos/%.s: %.c $(ZLIB_STAMP)
+build/dos/%.s: %.c $(ZLIB_STAMP) $(BUILD_ID_FILE)
 	@mkdir -p $(dir $@)
 	$(DOS_CC) $(DOS_CFLAGS) $(if $(filter $<,$(ISR_SRC)),$(ISR_CFLAGS)) -MMD -MP -MT $@ -S $< -o $@
 

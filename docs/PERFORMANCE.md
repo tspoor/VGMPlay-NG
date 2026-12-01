@@ -32,6 +32,16 @@ The scheduler places every write within one tick (227 µs) of its exact time whe
 
 **Fade steps.** A fade step used to rewrite all 36 TL registers in one tick, modulators and unused operators included. On the z486 that took 632 µs and lost one tick per step (METRO with a 5 s fade: 63 lost ticks, about 14 ms). Now the TL value last sent is kept per operator, only changed values are written (a step changes only the carriers), and at most 6 are written per tick, so a step with 18 carriers takes three ticks of a 78 ms step. DOSBox-X: METRO fade 0 lost ticks (was 63), MoonDriver fade 0 (was 10), ISR max 269 µs. **z486:** METRO fade 0 lost (was 63), MoonDriver fade 0, ISR max 166 / 286 µs.
 
+### Real hardware: Pentium III 600, Sound Blaster 16 CT2940 (YMF262), FreeDOS, JEMMEX
+
+| Figure | METRO | LONG.VGZ / MoonDriver / laama (60 s each) |
+|---|---|---|
+| ISR entry latency | < 5 µs typical, max 25 µs | < 5 µs typical; 200-500 µs during file loading |
+| ISR time, max | 182 µs | 200-206 µs |
+| Average / peak load | 1.44 % / 1.51 % | 3.20-3.52 % / up to 4.09 % |
+| Lost ticks | 0 | 72 / 37 / 0, only while files load (disk BIOS holding interrupts off; see VERIFICATION.md) |
+| Music vs RTC | 65.000 s, RTC 65 s | session 180.069 s, RTC 180 s |
+
 ### OPL writes
 
 | Figure | z486 |
