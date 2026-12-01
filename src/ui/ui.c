@@ -937,7 +937,8 @@ static int handle_key(int k)
         return 0;
     }
     switch (k) {
-    case K_Escape:      return 1;
+    case K_Escape:
+    case 3:             return 1;   /* Ctrl-C read as a key */
     case K_Tab:
     case K_BackTab:     focus ^= 1; break;
     case K_Up:          if (*sel > 0) (*sel)--; break;
@@ -1044,6 +1045,8 @@ int ui_run(const char *start_dir)
             quit = handle_key(getkey());
             dirty = 1;
         }
+        if (player_break_requested())
+            quit = 1;                   /* Ctrl-Break / Ctrl-C: as Esc */
         ev = player_poll();
         if (ev & PL_EV_ERROR) {
             pl_status_t s;

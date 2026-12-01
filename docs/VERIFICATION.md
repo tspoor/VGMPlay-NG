@@ -149,3 +149,11 @@ Environment (VGMPlay-NG 1.0.0): Pentium III 600 (CPUID family 6 model 8 stepping
 | 2026-12-01 | `VGMPNG /STATS /L:6 TESTS\METRO.VGM` | 1:05 played; **0 lost ticks**; latency < 5 µs for 96.7 % of ticks, max 25 µs; ISR max 182 µs; load 1.44 %, peak 1.51 %; music 65.000 s, timer 64.990 s, RTC 65 s. | AC1 (short run) on real hardware. |
 | 2026-12-01 | `VGMPNG /STATS /TIME:60 LONG.VGZ MOONDR~1.VGZ LAAMAA~1.VGZ` | ISR max 200-206 µs; average load 3.20 / 1.73 / 3.52 %, peak 3.48 / 2.12 / 4.09 %; **lost ticks 72 / 37 / 0**; session music 180.069 s, timer 180.058 s, RTC 180 s. | The lost ticks come with entry latencies of 200-500 µs while our ISR was short, during file loading only: LONG.VGZ loads itself and MoonDriver, laama loads during MoonDriver, nothing loads during laama. About one lost tick per 4 KB read: the disk BIOS (or JEMMEX) holds interrupts off for ~400 µs per read. 16 ms in total; inaudible. Not caused by the player. |
 | 2026-12-01 | Listening | Everything plays correctly, including stereo OPL (user). | Default OPL3 write delays complete on this OPL3-compatible chip; no `/DELAY` needed. A real Yamaha YMF262 or YM3812 is still untested. |
+| 2026-12-01 | Ctrl-Break (1.0.1) | **Failed:** during playback in the screen player, DJGPP printed "Exiting due to signal SIGINT, Control-Break Pressed" with a register dump, and the player's screen stayed up (music stopped). | SIGINT was handled as a fatal signal: cleanup, then DJGPP's default handler. Fixed: the first SIGINT only requests a quit, which the front ends take like Esc; an ordinary Ctrl-C key (code 3) quits too; a second SIGINT still forces the exit. |
+| 2026-12-01 | Ctrl-Break and Ctrl-C (fixed build), screen player and command line | Clean DOS screen, music silent; VGMPROBE afterwards "PIT start: mode 3" (user). | |
+
+### MiSTer z486: Ctrl-C (fixed build)
+
+| Date | Test | Result | Notes |
+|---|---|---|---|
+| 2026-12-01 | Ctrl-C during playback, screen player and command line | Clean DOS screen, music silent; VGMPROBE afterwards "PIT start: mode 3" (user). | 1.0.0 also left a clean screen on Ctrl-C here (route not determined). Ctrl-Break could not be produced on the core's keyboard. |

@@ -4,7 +4,7 @@ A native DOS VGM/VGZ player for real OPL2/OPL3 hardware, targeting the MiSTer z4
 
 *An independent project: not affiliated with VGMPlay or its author ValleyBell, and it shares no code with it.*
 
-**Status: version 1.0.1**, verified on the MiSTer z486 core (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)). Started without file names, `VGMPNG.EXE` opens a file browser with a playlist and a now-playing panel; with file names or M3U playlists it plays them with plain text output. It plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips on one OPL3. Tracks start before they are fully unpacked, the next file loads in the background, looped tracks fade out, and playback can be paused and moved forward or back. Playlists are M3U files, with shuffle and repeat. `VGMPROBE.EXE` reports the environment.
+**Status: version 1.0.2**, verified on the MiSTer z486 core (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)). Started without file names, `VGMPNG.EXE` opens a file browser with a playlist and a now-playing panel; with file names or M3U playlists it plays them with plain text output. It plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips on one OPL3. Tracks start before they are fully unpacked, the next file loads in the background, looped tracks fade out, and playback can be paused and moved forward or back. Playlists are M3U files, with shuffle and repeat. `VGMPROBE.EXE` reports the environment.
 
 - User manual: [docs/MANUAL.TXT](docs/MANUAL.TXT) (also in the zip)
 - Performance and acceptance status: [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
@@ -16,6 +16,7 @@ A native DOS VGM/VGZ player for real OPL2/OPL3 hardware, targeting the MiSTer z4
 
 ## Releases
 
+- **1.0.2**: Ctrl-Break and Ctrl-C now stop the player cleanly, like Esc (with Ctrl-Break, 1.0.1 and earlier stopped the music but ended with a DJGPP register dump and left the player screen up).
 - **1.0.1**: same player as 1.0.0. The manual now states what was tested, what happens to the sound chip on exit (it is reset, not restored) and what a VGMPROBE result means; `SOURCE.TXT` links the source at the exact commit and lists the third-party sources; corrected licence file references. The build ID inside the programs is now always current.
 - **1.0.0**: first release.
 

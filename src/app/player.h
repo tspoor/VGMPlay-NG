@@ -81,5 +81,7 @@ void        player_status(pl_status_t *s);
 void        player_session(uint32_t *music_ms, uint32_t *timer_ms, long *rtc_s);
 /* Bytes of the two track slots. */
 uint32_t    player_track_bytes(void);
+/* Ctrl-Break or Ctrl-C was pressed: the front end should quit as with Esc. */
+int         player_break_requested(void);
 
 #endif

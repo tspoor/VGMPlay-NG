@@ -7,6 +7,6 @@
 #ifndef VGM_BUILD_ID
 #define VGM_BUILD_ID "unknown"
 #endif
-#define VGM_VERSION "1.0.1"
+#define VGM_VERSION "1.0.2"
 
 #endif

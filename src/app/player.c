@@ -149,6 +149,28 @@ static void on_fatal_signal(int sig)
     raise(sig);
 }
 
+/* Ctrl-Break (and Ctrl-C) raise SIGINT. The first one only asks the front
+ * end to quit, so it leaves through its normal path (screen restored, as
+ * with Esc); a second one, for a program that does not respond, takes the
+ * fatal path above. DJGPP delivers SIGINT in the main program, never in the
+ * timer ISR (which runs on its own data selector). */
+static volatile int break_req;
+
+static void on_break(int sig)
+{
+    if (break_req) {
+        on_fatal_signal(sig);
+        return;
+    }
+    break_req = 1;
+    signal(sig, on_break);
+}
+
+int player_break_requested(void)
+{
+    return break_req;
+}
+
 /* RTC time of day in seconds via INT 1Ah AH=02h, or -1. */
 static long rtc_seconds(void)
 {
@@ -188,7 +210,7 @@ int player_init(char *msg, unsigned msglen)
     int kind, delay;
 
     atexit(player_shutdown);
-    signal(SIGINT, on_fatal_signal);
+    signal(SIGINT, on_break);
     signal(SIGSEGV, on_fatal_signal);
     signal(SIGFPE, on_fatal_signal);
     signal(SIGILL, on_fatal_signal);

@@ -134,9 +134,11 @@ enum { K_NONE, K_QUIT, K_NEXT };
 
 static int keys(void)
 {
+    if (player_break_requested())
+        return K_QUIT;
     while (kbhit()) {
         int k = getkey();
-        if (k == 27 || k == 'q' || k == 'Q') return K_QUIT;
+        if (k == 27 || k == 3 || k == 'q' || k == 'Q') return K_QUIT;   /* 3: Ctrl-C as a key */
         if (k == 'n' || k == 'N')            return K_NEXT;
         if (k == K_Space)                    player_pause_toggle();
         if (k == K_Left)                     player_seek_rel(-10);
@@ -283,7 +285,7 @@ int cli_run(int argc, char **argv)
             printf("Note   : %lu writes had no place on this hardware\n", (unsigned long)s.dropped);
         if (opt.stats)
             print_track_stats(&s);
-        if (k == K_QUIT)
+        if (k == K_QUIT || player_break_requested())
             quit = 1;
         if (s.state != PL_FAILED)
             fails_in_row = 0;
