@@ -157,3 +157,14 @@ Environment (VGMPlay-NG 1.0.0): Pentium III 600 (CPUID family 6 model 8 stepping
 | Date | Test | Result | Notes |
 |---|---|---|---|
 | 2026-12-01 | Ctrl-C during playback, screen player and command line | Clean DOS screen, music silent; VGMPROBE afterwards "PIT start: mode 3" (user). | 1.0.0 also left a clean screen on Ctrl-C here (route not determined). Ctrl-Break could not be produced on the core's keyboard. |
+
+## MiSTer ao486 core
+
+Environment (VGMPlay-NG 1.0.2): MiSTer ao486 core (core version not recorded), CPUID GenuineIntel family 4 model 5 stepping 11, **no FPU**, CWSDPMI r7, DOS and memory manager not recorded, LFN available (FAT). OPL3 detected at 388h; default write delays OPL3 (the z486 profile is not used: no z486 signature).
+
+| Date | Test | Result | Notes |
+|---|---|---|---|
+| 2026-12-01 | `VGMPROBE` | FPU none; OPL3 (status 00h -> C0h); port read 200 ns; PIT 10 ms = 11,940 clocks; PIT start mode 3; DOS clock 1.44 s behind the RTC; largest free block 138,480 KB. | **First run without an FPU: VGMPROBE and VGMPNG start and run** (no FPU instruction is executed). |
+| 2026-12-01 | `VGMPNG /STATS /L:1 TESTS\METRO.VGM` | 0:15 with fade; 0 lost ticks; latency 5-10 µs for all but 1 tick; ISR max 229 µs; load 3.66 %, peak 4.32 %; music 15.000 s, timer 14.990 s, RTC 15 s. | Higher load than on the z486 (slower CPU, longer per-write cost). |
+| 2026-12-01 | `VGMPNG /STATS /TIME:60 MOONDR~1.VGZ LAAMAA~1.VGZ` | MoonDriver: ISR max 176 µs, load 3.66 % / peak 4.08 %, **148 lost ticks, 5 entries >= 500 µs, max 17.6 ms late**. Laama: ISR max 167 µs, load 5.83 % / peak 6.51 %, 0 lost. Session music 120.069 s, timer 120.154 s, RTC 120 s. | The lost ticks fall while laama (154 KB) loads from drive D: during MoonDriver; our ISR stays short, so the core's disk emulation holds interrupts off for up to ~17 ms per stall (P3: ~0.4 ms, z486: ~0.7 ms). About 34 ms in total. Listening not yet reported. |
+| 2026-12-01 | `VGMPNG /STATS MOONDR~1.VGZ` (whole track, 3:40 with fade; no other file loading) | **1 lost tick**; latency max 253 µs; ISR max 349 µs; load 3.72 %, peak 5.19 %; music 220.143 s, timer 220.238 s, RTC 220 s. **Sounds good** (user). | Confirms that the 148 lost ticks above came from loading the next file. With the default OPL3 delays the ao486's OPL plays MoonDriver completely. |

@@ -6,11 +6,12 @@ hardware under DOS. It was written for the MiSTer z486 core running
 FreeDOS. The music is played by the sound chip itself; there is no
 software emulation.
 
-Tested on: the MiSTer z486 core (FPGA OPL3), and a Pentium III with a
-Sound Blaster 16 CT2940 (Yamaha YMF289B, OPL3-L) under FreeDOS with
-JEMMEX. Other 486-class and later PCs with an AdLib, Sound Blaster or
-compatible OPL card are intended targets but have not been tested;
-neither has a Yamaha YM3812 (OPL2) or YMF262 (OPL3).
+Tested on: the MiSTer z486 core (FPGA OPL3), the MiSTer ao486 core
+(no FPU), and a Pentium III with a Sound Blaster 16 CT2940 (Yamaha
+YMF289B, OPL3-L) under FreeDOS with JEMMEX. Other 486-class and later
+PCs with an AdLib, Sound Blaster or compatible OPL card are intended
+targets but have not been tested; neither has a Yamaha YM3812 (OPL2) or
+YMF262 (OPL3).
 
 VGMPlay-NG is an independent project. It is not affiliated with VGMPlay
 or its author ValleyBell and shares no code with it.
@@ -36,9 +37,9 @@ Contents
 1. What you need
 ----------------
 
-- A 486 or later, or the MiSTer z486 core. The player needs no CPUID and
-  does no floating-point arithmetic, but it has not been tested on a
-  machine without an FPU (such as a 486SX).
+- A 486 or later, or the MiSTer z486 core. No CPUID and no FPU are
+  needed: the player does no floating-point arithmetic, and it runs on
+  the MiSTer ao486 core, which has no FPU.
 - DOS: tested with FreeDOS (kernel 2043). MS-DOS should work but was not
   tested.
 - An OPL2 (YM3812) or OPL3 (YMF262) at port 388h (or another port, see
