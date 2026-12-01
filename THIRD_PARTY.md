@@ -1,8 +1,8 @@
 # Third-party components and licensing obligations
 
-VGMPlay-NG itself is licensed under the **GNU General Public License, version 3 or later** (`GPL-3.0-or-later`, full text in `LICENSE`). The components below are compatible with that: zlib's licence and DJGPP's runtime licences are GPL-compatible, and CWSDPMI is a separate program shipped alongside VGMPlay-NG, not linked into it.
+VGMPlay-NG itself is licensed under the **GNU General Public License, version 3 or later** (`GPL-3.0-or-later`, full text in `LICENSE`; `LICENSE.TXT` in the zip). The components below are compatible with that: zlib's licence and DJGPP's runtime licences are GPL-compatible, and CWSDPMI is a separate program shipped alongside VGMPlay-NG, not linked into it.
 
-**Binary distributions** must give access to the corresponding source (GPL-3.0 section 6). `make dist` writes `SOURCE.TXT` into the zip with the repository address (`SOURCE_URL`) and the exact commit; set `SOURCE_URL` when building a release.
+**Binary distributions** must give access to the corresponding source (GPL-3.0 section 6). `make dist` writes `SOURCE.TXT` into the zip with the repository address (`SOURCE_URL`), the exact commit and a link to the source at that commit, and names the unmodified third-party sources used (zlib, with its download address and SHA-256 from `deps.lock`); set `SOURCE_URL` when building a release. The repository holds everything needed to rebuild: sources, `Makefile`, `tools/`, `docker/` and `deps.lock`. For a GitHub release, also attach the zlib source tarball next to the binary zip, so that all of the corresponding source is available from one place.
 
 | Component | Version | Licence | Where used | Obligation |
 |---|---|---|---|---|

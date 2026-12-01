@@ -141,10 +141,11 @@ The builds below are the release candidate (version string 1.0.0-rc1) at success
 
 ## Real hardware: Pentium III with a Sound Blaster 16
 
-Environment (VGMPlay-NG 1.0.0): Pentium III 600 (CPUID family 6 model 8 stepping 3), Sound Blaster 16 **CT2940** (ISA), FreeDOS (kernel 2043), **JEMMEX** loaded, CWSDPMI r7, LFN available (FAT32). OPL3 detected at 388h; default write delays OPL3 (about 1 µs per half, PIT-timed). Version 1.0.0.
+Environment (VGMPlay-NG 1.0.0): Pentium III 600 (CPUID family 6 model 8 stepping 3), Sound Blaster 16 **CT2940** (ISA; its FM is Creative's OPL3-compatible chip, not a Yamaha YMF262), FreeDOS (kernel 2043), **JEMMEX** loaded, CWSDPMI r7, LFN available (FAT32). OPL3 detected at 388h; default write delays OPL3 (about 1 µs per half, PIT-timed). Version 1.0.0.
 
 | Date | Test | Result | Notes |
 |---|---|---|---|
 | 2026-12-01 | `VGMPROBE` | OPL3 (status 00h -> C0h); port read 1,416 ns (ISA bus); PIT 10 ms = 11,940 clocks; PIT start mode 3; DOS clock 0.99 s behind the RTC; z486 not detected. | First run under a memory manager (JEMMEX, V86 mode): starts and runs. |
 | 2026-12-01 | `VGMPNG /STATS /L:6 TESTS\METRO.VGM` | 1:05 played; **0 lost ticks**; latency < 5 µs for 96.7 % of ticks, max 25 µs; ISR max 182 µs; load 1.44 %, peak 1.51 %; music 65.000 s, timer 64.990 s, RTC 65 s. | AC1 (short run) on real hardware. |
 | 2026-12-01 | `VGMPNG /STATS /TIME:60 LONG.VGZ MOONDR~1.VGZ LAAMAA~1.VGZ` | ISR max 200-206 µs; average load 3.20 / 1.73 / 3.52 %, peak 3.48 / 2.12 / 4.09 %; **lost ticks 72 / 37 / 0**; session music 180.069 s, timer 180.058 s, RTC 180 s. | The lost ticks come with entry latencies of 200-500 µs while our ISR was short, during file loading only: LONG.VGZ loads itself and MoonDriver, laama loads during MoonDriver, nothing loads during laama. About one lost tick per 4 KB read: the disk BIOS (or JEMMEX) holds interrupts off for ~400 µs per read. 16 ms in total; inaudible. Not caused by the player. |
+| 2026-12-01 | Listening | Everything plays correctly, including stereo OPL (user). | Default OPL3 write delays complete on this OPL3-compatible chip; no `/DELAY` needed. A real Yamaha YMF262 or YM3812 is still untested. |

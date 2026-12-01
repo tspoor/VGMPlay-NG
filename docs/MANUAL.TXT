@@ -3,9 +3,14 @@ VGMPlay-NG - user manual
 
 VGMPlay-NG plays VGM and VGZ music files on real OPL2 and OPL3 sound
 hardware under DOS. It was written for the MiSTer z486 core running
-FreeDOS, and also runs on other 486-class PCs with an AdLib, Sound Blaster
-or compatible OPL card. The music is played by the sound chip itself;
-there is no software emulation.
+FreeDOS. The music is played by the sound chip itself; there is no
+software emulation.
+
+Tested on: the MiSTer z486 core (FPGA OPL3), and a Pentium III with a
+Sound Blaster 16 CT2940 (Creative's OPL3-compatible FM) under FreeDOS
+with JEMMEX. Other 486-class and later PCs with an AdLib, Sound Blaster
+or compatible OPL card are intended targets but have not been tested;
+neither has a genuine Yamaha YM3812 or YMF262.
 
 VGMPlay-NG is an independent project. It is not affiliated with VGMPlay
 or its author ValleyBell and shares no code with it.
@@ -31,9 +36,11 @@ Contents
 1. What you need
 ----------------
 
-- A 486 or later (no CPUID or FPU needed), or the MiSTer z486 core.
-- DOS: FreeDOS 1.3/1.4 is what it was tested on. MS-DOS should work but
-  was not tested.
+- A 486 or later, or the MiSTer z486 core. The player needs no CPUID and
+  does no floating-point arithmetic, but it has not been tested on a
+  machine without an FPU (such as a 486SX).
+- DOS: tested with FreeDOS (kernel 2043). MS-DOS should work but was not
+  tested.
 - An OPL2 (YM3812) or OPL3 (YMF262) at port 388h (or another port, see
   the PORT setting). On the z486, set the OPL to OPL3 in the core's OSD
   menu; OPL2 mode also works, but plays OPL3 music on one bank only.
@@ -92,8 +99,9 @@ MiSTer z486:
 
 VGMPROBE reports the CPU, DPMI host, free memory, long file name support,
 whether the z486 core was found, the OPL type at the port, the speed of
-port reads and a timer check. "OPL3" or "OPL2" on the OPL line means the
-player will work at that port.
+port reads and a timer check. "OPL3" or "OPL2" on the OPL line means an
+OPL chip was detected at that port. Detection does not test playback:
+play TESTS\METRO.VGM (see section 9) to check timing and sound.
 
 
 4. Browsing and playing
@@ -296,9 +304,11 @@ FC should report no differences.
 --------------------------
 
 "no OPL found at 388h"
-  Check that the sound card or the z486 OSD has the OPL enabled. Try
-  VGMPROBE /P:220 to find it at another port, then set PORT in
-  VGMPNG.CFG.
+  Check that the sound card or the z486 OSD has the OPL enabled. 388h is
+  the usual port and the one to use first. If the OPL is not found
+  there, try VGMPROBE /P:220 and set PORT = 220 in VGMPNG.CFG; on z486
+  core builds with CMS (Game Blaster) enabled, 220h-227h go to the CMS
+  chips instead (see section 2).
 
 Notes are missing or the music sounds broken
   The write delays may be too short for the chip. Try /DELAY:OPL2. On the
@@ -324,9 +334,11 @@ A track stops without fading out
 
 The program stopped and the PC hangs
   Please report it with the file name and the VGMPROBE output. On every
-  normal exit, Esc, Ctrl-C, Ctrl-Break or error, the player puts the
-  timer, the interrupt handler, the sound chip and the screen back as
-  they were.
+  exit (end of the list, Esc, Ctrl-C, Ctrl-Break or an error) the player
+  restores the timer to its normal rate, puts the original timer
+  interrupt handler back and restores the screen. The sound chip is not
+  restored to its earlier contents: it is reset (every register cleared,
+  all notes silenced) and left in OPL2-compatible mode.
 
 
 11. Limits
@@ -361,5 +373,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE.TXT.
 
 SOURCE.TXT gives where the source code of this exact build can be found.
 THIRDPTY.TXT lists the other components and their licences: zlib (zlib
-licence) and CWSDPMI (redistributed unmodified; its source is available
-as described in CWSDPMI.DOC).
+licence) and CWSDPMI (redistributed unmodified). You have the right to
+the source of CWSDPMI; it is available at
+http://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7s.zip
+(see also CWSDPMI.DOC).
