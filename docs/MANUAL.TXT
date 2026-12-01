@@ -7,10 +7,10 @@ FreeDOS. The music is played by the sound chip itself; there is no
 software emulation.
 
 Tested on: the MiSTer z486 core (FPGA OPL3), and a Pentium III with a
-Sound Blaster 16 CT2940 (Creative's OPL3-compatible FM) under FreeDOS
-with JEMMEX. Other 486-class and later PCs with an AdLib, Sound Blaster
-or compatible OPL card are intended targets but have not been tested;
-neither has a genuine Yamaha YM3812 or YMF262.
+Sound Blaster 16 CT2940 (Yamaha YMF289B, OPL3-L) under FreeDOS with
+JEMMEX. Other 486-class and later PCs with an AdLib, Sound Blaster or
+compatible OPL card are intended targets but have not been tested;
+neither has a Yamaha YM3812 (OPL2) or YMF262 (OPL3).
 
 VGMPlay-NG is an independent project. It is not affiliated with VGMPlay
 or its author ValleyBell and shares no code with it.
