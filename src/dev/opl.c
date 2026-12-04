@@ -47,6 +47,8 @@ static int is_tl(uint8_t reg)
 static void hw_write(opl_t *o, unsigned bank, uint8_t reg, uint8_t val)
 {
     uint16_t port = (uint16_t)(o->base + (bank << 1));
+    if (reg >= 0x20)
+        o->touched |= (uint8_t)(1u << bank);    /* may sound: opl_reset silences it */
     if (is_tl(reg)) {
         if (bank && !(o->shadow[1][0x05] & 1)) {
             /* NEW = 0 (or not known to be 1): the chip may take a bank-1
@@ -115,6 +117,8 @@ void opl_write(void *dev, uint8_t bank, uint8_t reg, uint8_t val)
     bank &= 1;
     if (bank && !o->opl3)
         return;
+    if (bank && !(o->shadow[1][0x05] & 1) && reg != 0x05)
+        o->known = 0;                   /* NEW = 0: the chip may take this as bank 0 */
     o->shadow[bank][reg] = val;
     if (o->att && is_tl(reg) &&
         oplvol_is_carrier((const uint8_t (*)[256])o->shadow, bank, (uint8_t)(reg - 0x40)))
@@ -175,6 +179,7 @@ void opl_shadow_reset(opl_t *o)
 {
     int b, i;
     memset(o->shadow, 0, sizeof(o->shadow));
+    o->known = 0;                       /* the shadow no longer describes the chip */
     for (b = 0; b < 2; b++)
         for (i = 0; i < 18; i++)
             o->shadow[b][0x40 + op_ofs[i]] = 0x3F;
@@ -214,50 +219,95 @@ void opl_flush(opl_t *o)
         hw_write(o, 1, 0x05, o->shadow[1][0x05]);
 }
 
-void opl_silence(opl_t *o)
+/* Write a register unless the chip is known to hold that value already
+ * (TL registers are compared with what was sent, which may be attenuated). */
+static void put(opl_t *o, unsigned b, uint8_t r, uint8_t v)
+{
+    if (o->known && (is_tl(r) ? o->tl_hw[b][r - 0x40] == v : o->shadow[b][r] == v))
+        return;
+    opl_write(o, (uint8_t)b, r, v);
+}
+
+static int is_rr(uint8_t reg)
+{
+    return reg >= 0x80 && reg <= 0x95 && (reg & 7) < 6;
+}
+
+/* Fastest release, maximum attenuation, key off, rhythm off. Leaves NEW as
+ * the music left it. */
+/* Silences every bank that may sound and returns their mask. A bank with no
+ * sound register written since a reset still holds that reset state, with
+ * every envelope finished, so it is left alone. */
+static unsigned silence_writes(opl_t *o)
 {
     int b, i;
     uint8_t new_bit = o->shadow[1][0x05];
+    unsigned mask = o->known ? o->touched : 3u;
 
+    if (!(mask & ((1u << nbanks(o)) - 1)))
+        return 0;
     if (o->opl3)
-        opl_write(o, 1, 0x05, 0x01);            /* NEW = 1: bank 1 addressable */
+        put(o, 1, 0x05, 0x01);                  /* NEW = 1: bank 1 addressable */
     for (b = 0; b < nbanks(o); b++) {
+        if (!(mask & (1u << b)))
+            continue;
         for (i = 0; i < 18; i++) {
-            opl_write(o, (uint8_t)b, (uint8_t)(0x80 + op_ofs[i]), 0xFF);  /* SL = 15, RR = 15 */
-            opl_write(o, (uint8_t)b, (uint8_t)(0x40 + op_ofs[i]), 0x3F);  /* TL = max attenuation */
+            put(o, (unsigned)b, (uint8_t)(0x80 + op_ofs[i]), 0xFF);       /* SL = 15, RR = 15 */
+            put(o, (unsigned)b, (uint8_t)(0x40 + op_ofs[i]), 0x3F);       /* TL = max attenuation */
         }
         for (i = 0; i < 9; i++)
-            opl_write(o, (uint8_t)b, (uint8_t)(0xB0 + i),
-                      (uint8_t)(o->shadow[b][0xB0 + i] & ~0x20));          /* key off */
-        opl_write(o, (uint8_t)b, 0xBD, 0x00);   /* rhythm off (bank 0 only, harmless on 1) */
+            put(o, (unsigned)b, (uint8_t)(0xB0 + i),
+                (uint8_t)(o->shadow[b][0xB0 + i] & ~0x20));               /* key off */
+        put(o, (unsigned)b, 0xBD, 0x00);        /* rhythm off (bank 0 only, harmless on 1) */
     }
     if (o->opl3)
-        opl_write(o, 1, 0x05, new_bit);         /* NEW as the music left it */
+        put(o, 1, 0x05, new_bit);               /* NEW as the music left it */
+    return mask;
+}
+
+void opl_silence(opl_t *o)
+{
+    silence_writes(o);
     pit_delay(tb_us_to_pit(10000));             /* let the fastest release finish */
 }
 
+/* Leaves every register at 0 except the TLs (3Fh) and timer control (80h),
+ * NEW = 0. Registers known to hold their reset value already are skipped,
+ * so after a track only what it used is written. Order: silence first; the
+ * TLs go straight to 3Fh, never through 0, so the other registers can be
+ * cleared while notes release; the release rates are cleared last, after
+ * the fastest release (at most ~2.6 ms on an OPL) has had 5 ms to finish -
+ * clearing them earlier would freeze a releasing note. */
 void opl_reset(opl_t *o)
 {
     int b, r;
+    unsigned silenced;
 
     o->att = 0;
-    opl_silence(o);
+    o->tl_dirty = 0;
+    silenced = silence_writes(o);
     if (o->opl3)
-        opl_write(o, 1, 0x05, 0x01);            /* NEW = 1 while bank 1 is cleared */
-    for (b = 0; b < nbanks(o); b++) {
+        put(o, 1, 0x05, 0x01);                  /* NEW = 1 while bank 1 is cleared */
+    for (b = 0; b < nbanks(o); b++)
         for (r = 0x20; r <= 0xF5; r++)
-            opl_write(o, (uint8_t)b, (uint8_t)r, 0x00);
+            if (!is_tl((uint8_t)r) && !is_rr((uint8_t)r))
+                put(o, (unsigned)b, (uint8_t)r, 0x00);
+    if (silenced)
+        pit_delay(tb_us_to_pit(5000));
+    for (b = 0; b < nbanks(o); b++) {
         for (r = 0; r < 18; r++)
-            opl_write(o, (uint8_t)b, (uint8_t)(0x40 + op_ofs[r]), 0x3F);
-        opl_write(o, (uint8_t)b, 0x08, 0x00);
-        opl_write(o, (uint8_t)b, 0x01, 0x00);
+            put(o, (unsigned)b, (uint8_t)(0x80 + op_ofs[r]), 0x00);
+        put(o, (unsigned)b, 0x08, 0x00);
+        put(o, (unsigned)b, 0x01, 0x00);
     }
     opl_write(o, 0, 0x04, 0x60);                /* mask and reset the timers */
     opl_write(o, 0, 0x04, 0x80);
     if (o->opl3) {
-        opl_write(o, 1, 0x04, 0x00);            /* 4-operator connections off */
-        opl_write(o, 1, 0x05, 0x00);            /* NEW = 0: OPL2-compatible */
+        put(o, 1, 0x04, 0x00);                  /* 4-operator connections off */
+        put(o, 1, 0x05, 0x00);                  /* NEW = 0: OPL2-compatible */
     }
+    o->known = 1;
+    o->touched = 0;
 }
 
 const char *opl_delay_name(const opl_t *o)

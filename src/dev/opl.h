@@ -44,6 +44,11 @@ typedef struct {
     uint8_t  att;               /* extra carrier attenuation, 0.75 dB steps (fade, pause) */
     uint8_t  shadow[2][256];
     uint8_t  tl_dirty;          /* carrier TLs may differ from att (see opl_update_tl) */
+    uint8_t  known;             /* the chip holds the shadow's values (TLs: tl_hw), so
+                                   opl_reset() may skip registers already at their
+                                   reset value; 0 until the first full reset */
+    uint8_t  touched;           /* bit per bank: a sound register (20h+) was written since
+                                   the last opl_reset(), so the bank may be sounding */
     uint16_t tl_hw[2][0x16];    /* TL value last sent to the chip, 0xFFFF = unknown;
                                    lets a fade step skip writes that change nothing */
 } opl_t;

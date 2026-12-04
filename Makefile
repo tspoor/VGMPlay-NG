@@ -61,7 +61,7 @@ ISR_SRC      := src/app/player.c src/core/vgmexec.c src/core/chipmap.c src/core/
 TEST_SRC     := tests/host/test_main.c tests/host/test_timebase.c tests/host/test_gzcheck.c \
                 tests/host/test_vgm.c tests/host/test_load.c \
                 tests/host/test_oplvol.c tests/host/test_lib.c \
-                tests/host/test_playlist.c
+                tests/host/test_playlist.c tests/host/test_opl.c
 
 ZLIB_DOS_OBJ := $(patsubst %,build/dos/zlib/%.o,$(ZLIB_MODS))
 ZLIB_HOST_OBJ:= $(patsubst %,build/host/zlib/%.o,$(ZLIB_MODS))
@@ -160,7 +160,13 @@ build/host/zlib/%.o: $(ZLIB_STAMP)
 	@mkdir -p $(dir $@)
 	$(HOST_CC) $(ZLIB_CFLAGS) -c $(ZLIB_DIR)/$*.c -o $@
 
-$(HOST_TEST): $(LIB_HOST_OBJ) $(TEST_OBJ)
+# src/dev/opl.c on the host: port I/O goes to the simulated OPL in
+# tests/host/test_opl.c (tests/host/stub/sys/io.h replaces src/sys/io.h).
+build/host/opl_sim/opl.o: src/dev/opl.c $(ZLIB_STAMP)
+	@mkdir -p $(dir $@)
+	$(HOST_CC) -Itests/host/stub $(HOST_CFLAGS) -MMD -MP -c $< -o $@
+
+$(HOST_TEST): $(LIB_HOST_OBJ) $(TEST_OBJ) build/host/opl_sim/opl.o
 	$(HOST_CC) $(HOST_CFLAGS) -o $@ $^
 
 $(HOST_GEN): build/host/tests/tools/vgmgen.o
