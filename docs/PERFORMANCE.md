@@ -47,8 +47,8 @@ The scheduler places every write within one tick (227 µs) of its exact time whe
 | Figure | z486 |
 |---|---|
 | Port read (status, incl. loop) | 236 ns |
-| Shortest safe write delay | ≈ 1.9 µs per half (`/DELAY:IO:8,8`); 0.95 µs loses notes |
-| Default on the core | Z486 profile, 3 µs + 3 µs, PIT-timed: complete by ear |
+| Shortest safe write delay | OPL3-mode song (MoonDriver): ≈ 1.9 µs per half (`/DELAY:IO:8,8`). OPL2-mode song (Abstract 64, "Error 56"): 10 µs per write (`/DELAY:5,5`); 6 and 8 µs lose notes now and then |
+| Default on the core | Z486 profile, 8 µs + 8 µs, PIT-timed (until 1.0.2: 3 µs + 3 µs, which lost notes in the OPL2-mode song) |
 | Densest burst in the test file | 198 writes at one instant (MoonDriver OPL3 DEMO 001): about 1.5 ms |
 
 ### Tracks and memory

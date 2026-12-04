@@ -63,7 +63,7 @@ typedef struct {
 /* Detect and open the OPL, start the timer. Returns 0, or -1 with msg set. */
 int         player_init(char *msg, unsigned msglen);
 void        player_shutdown(void);
-/* "OPL3 at 388h, write delays z486 (3/3 us), timer 4403 Hz" */
+/* "OPL3 at 388h, write delays z486 (8/8 us), timer 4403 Hz" */
 const char *player_output_desc(void);
 /* Compact form for the UI title: "OPL3@388h  z486 delays  4403 Hz" */
 const char *player_output_short(void);

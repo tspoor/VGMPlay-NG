@@ -20,8 +20,8 @@ void opl_open(opl_t *o, uint16_t base, int opl3, opl_delay_t delay, unsigned a, 
     switch (delay) {
     case OPL_DELAY_NONE: break;
     case OPL_DELAY_OPL3: o->d_addr = 1; o->d_data = 1; break;
-    case OPL_DELAY_Z486: o->d_addr = (uint16_t)tb_us_to_pit(3);
-                         o->d_data = (uint16_t)tb_us_to_pit(3); break;
+    case OPL_DELAY_Z486: o->d_addr = (uint16_t)tb_us_to_pit(8);    /* the core needs ~10 us */
+                         o->d_data = (uint16_t)tb_us_to_pit(8); break;  /* per write: R5 */
     case OPL_DELAY_OPL2: o->d_addr = (uint16_t)tb_us_to_pit(4);
                          o->d_data = (uint16_t)tb_us_to_pit(24); break;
     case OPL_DELAY_US:   if (a > 1000) a = 1000;
@@ -317,7 +317,7 @@ const char *opl_delay_name(const opl_t *o)
     case OPL_DELAY_NONE: return "none";
     case OPL_DELAY_OPL3: return "OPL3";
     case OPL_DELAY_OPL2: return "OPL2";
-    case OPL_DELAY_Z486: return "z486 (3/3 us)";
+    case OPL_DELAY_Z486: return "z486 (8/8 us)";
     case OPL_DELAY_US:
         sprintf(buf, "%u/%u us", o->arg_a, o->arg_d);
         return buf;

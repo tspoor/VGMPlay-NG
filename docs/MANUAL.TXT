@@ -262,12 +262,13 @@ notes go missing; too long, and busy music uses more CPU time.
 
   AUTO   the default: Z486 on the z486 core, otherwise OPL3 or OPL2
          timing according to the detected chip
-  Z486   3 us after the register number and 3 us after the value. The
-         z486 core loses writes that come closer than about 1.9 us.
+  Z486   8 us after the register number and 8 us after the value. The
+         z486 core needs about 10 us per write; with less it loses a
+         note or an instrument setting now and then.
   OPL3   about 1 us each (a real YMF262)
   OPL2   4 us and 24 us (a real YM3812, as in the Yamaha manual)
   NONE   no pause (for testing only)
-  a,d    a and d microseconds, for example /DELAY:3,3
+  a,d    a and d microseconds, for example /DELAY:8,8
   IO:a,d a and d reads of the status port. Each read takes about 0.24 us
          on the z486; use this to find the smallest safe value on one
          machine.
