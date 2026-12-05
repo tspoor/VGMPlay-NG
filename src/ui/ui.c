@@ -703,6 +703,17 @@ static const char *playing_path(void)
     return (src && cur >= 0 && cur < src->n) ? src->it[cur].path : "";
 }
 
+/* Entry number v, right-aligned to the width of the largest number n, so
+ * the names after it line up however long the list is. */
+static const char *num_col(char *buf, int v, int n)
+{
+    char t[12];
+    int w = sprintf(buf, "%d", n), l = sprintf(t, "%d", v);
+    memset(buf, ' ', (size_t)(w - l));
+    strcpy(buf + w - l, t);
+    return buf;
+}
+
 static const char *item_name(const pl_item_t *e)
 {
     return e->title ? e->title : path_basename(e->path);
@@ -913,7 +924,8 @@ static void playlist_row(int y, int k, int selected)
     }
     if (selected)
         a = focus == F_PLAYLIST ? A_SELF : A_SEL2;
-    snprintf(line, sizeof(line), "%3d %s", k + 1, item_name(e));
+    char nb[12];
+    snprintf(line, sizeof(line), "%s %s", num_col(nb, k + 1, pl.n), item_name(e));
     scr_put(56, y, 1, a, mark);
     if (selected && focus == F_PLAYLIST) {
         if (100000 + k != last_sel_key) {
@@ -1051,7 +1063,9 @@ static void draw_upnext(int y, int h)
         idx = order.perm[k];
         if (idx < 0 || idx >= src->n)
             continue;
-        snprintf(line, sizeof(line), "%c%3d  %s", i == 0 ? 0x10 : ' ', idx + 1, item_name(&src->it[idx]));
+        char nb[12];
+        snprintf(line, sizeof(line), "%c %s  %s", i == 0 ? 0x10 : ' ', num_col(nb, idx + 1, src->n),
+                 item_name(&src->it[idx]));
         put_cut(2, y + 1 + i, 76, i == 0 ? A_PLAY : A_TEXT, line);
     }
 }
