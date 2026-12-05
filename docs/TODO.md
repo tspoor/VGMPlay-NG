@@ -23,4 +23,4 @@ Reported on the MiSTer z486 (2026-11-30): with one song the fade did not behave 
 
 ## Smaller items
 
-- **Shorter reset between tracks (done, not released):** the reset now writes only the registers the track changed and silences only the banks it used; the fixed 10 ms wait became 5 ms, needed only when something was silenced. DOSBox-X and z486: 6-7 ms instead of 19 ms; clean by ear on the z486 (no clicks or hanging notes).
+- **Shorter reset between tracks (done in 1.0.3):** the reset now writes only the registers the track changed and silences only the banks it used; the fixed 10 ms wait became 5 ms, needed only when something was silenced. DOSBox-X and z486: 6-7 ms instead of 19 ms; clean by ear on the z486 (no clicks or hanging notes).

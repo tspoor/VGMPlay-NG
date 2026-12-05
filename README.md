@@ -4,7 +4,7 @@ A native DOS VGM/VGZ player for real OPL2/OPL3 hardware, targeting the MiSTer z4
 
 *An independent project: not affiliated with VGMPlay or its author ValleyBell, and it shares no code with it.*
 
-**Status: version 1.0.2**, verified on the MiSTer z486 core (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)). Started without file names, `VGMPNG.EXE` opens a file browser with a playlist and a now-playing panel; with file names or M3U playlists it plays them with plain text output. It plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips on one OPL3. Tracks start before they are fully unpacked, the next file loads in the background, looped tracks fade out, and playback can be paused and moved forward or back. Playlists are M3U files, with shuffle and repeat. `VGMPROBE.EXE` reports the environment.
+**Status: version 1.0.3**, verified on the MiSTer z486 core (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)). Started without file names, `VGMPNG.EXE` opens an 80x50 text-mode screen with a file browser, a playlist, a now-playing panel and a player view with channel meters; with file names or M3U playlists it plays them with plain text output. It plays VGM/VGZ files for YM3526, YM3812, Y8950 (FM part) and YMF262, including files with two OPL2-family chips on one OPL3. Tracks start before they are fully unpacked, the next file loads in the background, looped tracks fade out, and playback can be paused and moved forward or back. Playlists are M3U files, with shuffle and repeat. `VGMPROBE.EXE` reports the environment.
 
 - User manual: [docs/MANUAL.TXT](docs/MANUAL.TXT) (also in the zip)
 - Performance and acceptance status: [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
@@ -16,6 +16,7 @@ A native DOS VGM/VGZ player for real OPL2/OPL3 hardware, targeting the MiSTer z4
 
 ## Releases
 
+- **1.0.3**: new screen: 80x50 text mode (`/ROWS:25` for 80x25) with framed panels, file types and sizes, a player view with a level meter per channel (T), a help screen (H or F1) and buttons for the main keys. Track changes are faster: the chip reset between tracks writes only what the track changed (19 ms -> 6-7 ms on the z486). On the z486 the default write delay is now 8 µs + 8 µs: with 3 + 3 µs the core lost notes now and then in OPL2-mode music.
 - **1.0.2**: Ctrl-Break and Ctrl-C now stop the player cleanly, like Esc (with Ctrl-Break, 1.0.1 and earlier stopped the music but ended with a DJGPP register dump and left the player screen up).
 - **1.0.1**: same player as 1.0.0. The manual now states what was tested, what happens to the sound chip on exit (it is reset, not restored) and what a VGMPROBE result means; `SOURCE.TXT` links the source at the exact commit and lists the third-party sources; corrected licence file references. The build ID inside the programs is now always current.
 - **1.0.0**: first release.
@@ -35,7 +36,7 @@ VGMPNG                           browse from the current directory
 VGMPNG C:\MUSIC                  browse from C:\MUSIC
 ```
 
-The left side lists folders, music files, playlists (`.m3u`) and drives; the right side is the playlist. Below them, "Now playing" shows the GD3 tag, chip, format, output and loop of the playing track, then the progress, messages and the keys of the active side. The title line shows the OPL in use and whether long file names are available on the current drive. Tab switches between the file list and the playlist.
+The screen uses 80x50 text mode (`rows = 25` or `/ROWS:25` keeps 80x25). At the top, "Now playing" shows the GD3 tag, chip, file, output, state, time and loop of the playing track with a progress bar. Below it, the left side lists folders, music files, playlists (`.m3u`) and drives with type and size; the right side is the playlist, with the shuffle and repeat settings. T switches to the player view: now playing, a level meter per channel (9 for OPL2, 18 for OPL3, separate bars for the rhythm drums) and the next tracks. The meters are worked out from the register writes, not measured from the sound. The header shows the OPL in use and whether long file names are available on the current drive; buttons at the bottom name the main keys. Tab or L switches between the file list and the playlist.
 
 | Key | File list | Playlist |
 |---|---|---|
@@ -56,7 +57,10 @@ The left side lists folders, music files, playlists (`.m3u`) and drives; the rig
 | F | shuffle on/off |
 | R | repeat: off, all, one |
 | F2 | save the playlist (type a name, or edit the suggested one; `.m3u` is added) |
-| Esc | quit (the DOS screen is restored) |
+| T | player view / browser view |
+| L or Tab | file list / playlist |
+| H or F1 | help: all keys |
+| Q or Esc | quit (the DOS screen is restored) |
 
 Names and tags that are too long for their space scroll slowly; in the lists, other long names end in `»`. Files that cannot be played are skipped and marked `!` in the playlist; after 10 failures in a row playback stops. Music keeps playing while folders are read, files are loaded and playlists are saved.
 

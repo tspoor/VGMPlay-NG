@@ -391,7 +391,7 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
   - Play queue: the music files of the folder where playback was started (replaced by playlists in Phase 5).
   - Keys: DJGPP `getkey()` (INT 16h AH=10h) returns 100h + scan code when the BIOS reports AL=E0h. The z486 BIOS reports Enter in a form other than plain 0Dh, so Enter is accepted as 0Dh, 0Ah, 11Ch and 1E0h; unused keys show their code on the message line.
   - Phase 5 will put the playlist in the right half; the now-playing panel then moves.
-- **Screen redesign (after 1.0.2):**
+- **Screen redesign (1.0.3):**
   - 80×50 by default (mode 3, then INT 10h AX=1112h, the 8×8 ROM font); `ROWS`/`/ROWS:25` keeps 80×25. On exit the old mode is set again (with the 8×8 font if DOS was in 50-line mode) and the saved screen and cursor are put back.
   - Framed panels on blue with black rows between them; labels white, values yellow, the focused selection on magenta. `get_layout()` places the panels for 50 or 25 rows.
   - Two views, switched with T (V also works): the browser view (now playing, file list with type and size, playlist, status line) and the player view (now playing, channel meters, up next, shuffle and repeat). The list keys are ignored in the player view. H or F1 shows a help panel with all keys.

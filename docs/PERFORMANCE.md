@@ -55,7 +55,7 @@ The scheduler places every write within one tick (227 µs) of its exact time whe
 
 | Figure | z486 | DOSBox-X |
 |---|---|---|
-| Gap between tracks (with preload) | 1.0.2: 21 ms, of which the OPL reset 19 ms; shorter reset (unreleased): 8-9 ms, of which reset 6-7 ms | 1.0.2: 20 ms, of which reset 19 ms; shorter reset (unreleased): 7 ms, of which reset 6-7 ms |
+| Gap between tracks (with preload) | 1.0.2: 21 ms, of which the OPL reset 19 ms; 1.0.3: 8-9 ms, of which reset 6-7 ms | 1.0.2: 20 ms, of which reset 19 ms; 1.0.3: 7 ms, of which reset 6-7 ms |
 | Memory for a 539 KB VGZ (990 KB unpacked) plus the next track | 967 KB | 967-1008 KB |
 | Playback start | before the file is fully unpacked (64 KB) | same |
 | Loader underruns, LONG.VGZ | 0 | 0 |
@@ -88,4 +88,4 @@ Optional: AC3 (`FC`), AC8 (`TESTS\BAD*`), AC2 with `TESTS\MKBIG.BAT`.
 - The z486 OPL3 is an FPGA re-implementation; small sound differences and a +0.07 % pitch/tempo deviation are the core's (ARCHITECTURE.md §3.1).
 - DPMI hosts other than CWSDPMI r7 and memory managers (EMM386, JEMM) were not tested (risk R2).
 - MISTERFS drives were not tested (R7).
-- The OPL reset between tracks takes 19 ms on the z486 in 1.0.2; the unreleased shorter reset takes 6-7 ms there. Printing to the screen between tracks adds to the gap (36 ms seen with screen output, 8-9 ms with output to a file).
+- The OPL reset between tracks takes 19 ms on the z486 in 1.0.2; 1.0.3 takes 6-7 ms. Printing to the screen between tracks adds to the gap (36 ms seen with screen output, 8-9 ms with output to a file).
