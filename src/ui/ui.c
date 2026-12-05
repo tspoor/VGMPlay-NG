@@ -744,9 +744,9 @@ static const char *short_mapping(const char *m)
     if (!m)
         return "-";
     if (!strncmp(m, "OPL3 music on OPL2", 18))
-        return "OPL2, bank 2 dropped";
+        return "OPL2, no bank 2";
     if (!strncmp(m, "two chips", 9))
-        return strstr(m, "left") ? "2 chips, L/R" : "2 chips, centred";
+        return strstr(m, "left") ? "2 chips, L/R" : "2 chips, centre";
     if (!strncmp(m, "single", 6))
         return "single chip";
     return m;
@@ -785,7 +785,7 @@ static void draw_state(int x, int y, const pl_status_t *s)
 static void draw_now(int y, int h, const pl_status_t *s)
 {
     char b[GD3_FIELD_MAX * 2 + 8], t1[16], t2[16], chip[48], file[64], sz[16];
-    int full = h >= 8, bar = 62, fill = 0, i;
+    int full = h >= 8, bar = 60, fill = 0, i;
     const char *title;
 
     frame(0, y, SCR_COLS, h, A_FRAME, "Now playing");
@@ -831,22 +831,22 @@ static void draw_now(int y, int h, const pl_status_t *s)
         label_value(2, y + 3, 28, "Author", tag(s, GD3_AUTHOR_EN));
         label_value(2, y + 4, 28, "System", tag(s, GD3_SYSTEM_EN));
         label_value(2, y + 5, 28, "Chip", chip);
-        label_value(39, y + 2, 18, "Date", tag(s, GD3_DATE));
-        label_value(39, y + 3, 18, "Ripper", tag(s, GD3_RIPPER));
-        label_value(39, y + 4, 18, "File", file);
-        label_value(39, y + 5, 18, "Output", short_mapping(s->mapping));
-        put_at(67, y + 2, A_LBL, "Track");  scr_put(74, y + 2, 5, A_VAL, tr);
-        put_at(67, y + 3, A_LBL, "Time");   scr_put(74, y + 3, 5, A_VAL, t1);
-        put_at(67, y + 4, A_LBL, "Total");  scr_put(74, y + 4, 5, A_VAL, s->total ? t2 : "-");
-        put_at(67, y + 5, A_LBL, "Loop");   scr_put(74, y + 5, 5, A_VAL, b);
+        label_value(39, y + 2, 15, "Date", tag(s, GD3_DATE));
+        label_value(39, y + 3, 15, "Ripper", tag(s, GD3_RIPPER));
+        label_value(39, y + 4, 15, "File", file);
+        label_value(39, y + 5, 15, "Output", short_mapping(s->mapping));
+        put_at(63, y + 2, A_LBL, "Track");  put_cut(69, y + 2, 9, A_VAL, tr);
+        put_at(63, y + 3, A_LBL, "Time");   put_cut(69, y + 3, 9, A_VAL, t1);
+        put_at(63, y + 4, A_LBL, "Total");  put_cut(69, y + 4, 9, A_VAL, s->total ? t2 : "-");
+        put_at(63, y + 5, A_LBL, "Loop");   put_cut(69, y + 5, 9, A_VAL, b);
     } else {
         label_value(2, y + 2, 28, "Game", tag(s, GD3_GAME_EN));
         label_value(2, y + 3, 28, "Chip", chip);
-        label_value(39, y + 2, 18, "Author", tag(s, GD3_AUTHOR_EN));
-        label_value(39, y + 3, 18, "Output", short_mapping(s->mapping));
-        put_at(67, y + 2, A_LBL, "Time");   scr_put(74, y + 2, 5, A_VAL, t1);
-        put_at(67, y + 3, A_LBL, "Total");  scr_put(74, y + 3, 5, A_VAL, s->total ? t2 : "-");
-        put_at(67, y + 4, A_LBL, "Loop");   scr_put(74, y + 4, 5, A_VAL, b);
+        label_value(39, y + 2, 15, "Author", tag(s, GD3_AUTHOR_EN));
+        label_value(39, y + 3, 15, "Output", short_mapping(s->mapping));
+        put_at(63, y + 2, A_LBL, "Time");   put_cut(69, y + 2, 9, A_VAL, t1);
+        put_at(63, y + 3, A_LBL, "Total");  put_cut(69, y + 3, 9, A_VAL, s->total ? t2 : "-");
+        put_at(63, y + 4, A_LBL, "Loop");   put_cut(69, y + 4, 9, A_VAL, b);
     }
     i = y + h - 2;
     if (s->total)
