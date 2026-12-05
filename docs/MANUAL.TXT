@@ -111,15 +111,33 @@ play TESTS\METRO.VGM (see section 9) to check timing and sound.
   VGMPNG                   browse from the current directory
   VGMPNG C:\MUSIC          browse from C:\MUSIC
 
-The screen has three parts:
+The screen uses 80x50 text mode (small 8x8 font); ROWS = 25 or /ROWS:25
+keeps the normal 80x25. It has two views; T switches between them. At
+the bottom are a message line and four buttons that show the main keys
+(the yellow letter): Help (H or F1: all keys), Toggle player (T),
+Playlist (L) and Quit (Q or Esc). The buttons cannot be clicked.
 
-- Left: folders, music files (.VGM, .VGZ), playlists (.M3U) and drives.
-- Right: the playlist.
-- Bottom: "Now playing" with the title, game, system and author from the
-  file's tag, the chip, the file format, the output and the loop; then
-  the progress bar, messages and the keys for the active side.
+Browser view:
 
-Tab switches between the file list and the playlist.
+- Top: "Now playing" with the title, game, author, system, date and
+  ripper from the file's tag, the chip, the file and how it is played
+  (Output), the state, track number, time, total length, loop pass and a
+  progress bar.
+- Left: folders, music files (.VGM, .VGZ), playlists (.M3U) and drives,
+  with type and size. Below: the number of folders, music files and
+  playlists.
+- Right: the playlist, with the shuffle and repeat settings below it.
+- Bottom: messages and the buttons.
+
+Player view: "Now playing", a level meter per channel and the next tracks.
+The meters are worked out from what the chip is told (a note starting,
+its volume, how fast it fades), not measured from the sound, so they
+show which channels play rather than an exact level. OPL2 and OPL1 music
+shows 9 channels, OPL3 music and two-chip files 18; in rhythm mode the
+five drums (BD SD TT CY HH) get bars of their own. The list keys do
+nothing in the player view; L goes back to the playlist.
+
+Tab or L switches between the file list and the playlist.
 
 Keys in the file list:
 
@@ -146,7 +164,9 @@ Keys everywhere:
   F              shuffle on/off
   R              repeat: off, all, one
   F2             save the playlist
-  Esc            quit (the DOS screen comes back as it was)
+  T              player view / browser view
+  H or F1        help: all keys (any key closes it)
+  Q or Esc       quit (the DOS screen comes back as it was)
 
 Names and tags that are too long scroll slowly; other long names in the
 lists end in a >> mark. Files that cannot be played are skipped and marked
@@ -240,6 +260,7 @@ name or value stops the program with the line number.
   SHUFFLE    /SHUFFLE      NO - random order (each track once per round)
   REPEAT     /REPEAT:x     OFF, ALL or ONE
   M3USHORT   /M3USHORT     NO - save playlists with 8.3 paths
+  ROWS       /ROWS:n       50 - screen rows: 50 (8x8 font) or 25
   PAN        /PAN:x        STEREO (two-chip files: chip 1 left, chip 2
                            right) or CENTRE
   HW         /HW:x         AUTO (detect), OPL2 or OPL3

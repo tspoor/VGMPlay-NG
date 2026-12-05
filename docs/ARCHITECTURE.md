@@ -391,6 +391,14 @@ A post-build check will **disassemble the EXE and fail on any instruction newer 
   - Play queue: the music files of the folder where playback was started (replaced by playlists in Phase 5).
   - Keys: DJGPP `getkey()` (INT 16h AH=10h) returns 100h + scan code when the BIOS reports AL=E0h. The z486 BIOS reports Enter in a form other than plain 0Dh, so Enter is accepted as 0Dh, 0Ah, 11Ch and 1E0h; unused keys show their code on the message line.
   - Phase 5 will put the playlist in the right half; the now-playing panel then moves.
+- **Screen redesign (after 1.0.2):**
+  - 80×50 by default (mode 3, then INT 10h AX=1112h, the 8×8 ROM font); `ROWS`/`/ROWS:25` keeps 80×25. On exit the old mode is set again (with the 8×8 font if DOS was in 50-line mode) and the saved screen and cursor are put back.
+  - Framed panels on blue with black rows between them; labels white, values yellow, the focused selection on magenta. `get_layout()` places the panels for 50 or 25 rows.
+  - Two views, switched with T (V also works): the browser view (now playing, file list with type and size, playlist, status line) and the player view (now playing, channel meters, up next, shuffle and repeat). The list keys are ignored in the player view. H or F1 shows a help panel with all keys.
+  - Bottom: a message line (the start-up hint, messages, prompts, /STATS figures) and four framed "buttons" that name the main keys, the key letter in yellow: Help (H/F1), Toggle player (T), Playlist (L: the playlist, from either view), Quit (Q/Esc). No mouse support. The now-playing panel stays empty until a track plays.
+  - File sizes: the directory scan uses `findfirst`/`findnext` (LFN-aware in DJGPP) instead of `opendir`/`readdir`, because `readdir` gives no size; an abandoned LFN search is closed with INT 21h AX=71A1h, as `closedir` does.
+  - Channel meters (`core/oplmeter.c`, portable, host-tested): `opl_write()` counts key-ons per channel and per rhythm drum; the UI reads the register shadow and those counts about 25 times a second and models each carrier's envelope (TL plus the player's attenuation, decay to the sustain level, release) with the OPL's rate timing, in integer arithmetic. 9 bars per bank; in rhythm mode channels 1-6 and BD SD TT CY HH.
+  - The screen is redrawn at most every 40 ms (it was every ~3 ms), still only copying changed rows.
 
 ### 6.10 System resource restoration (`cleanup.c`)
 Saved at startup and restored by every exit path (atexit, SIGINT/Ctrl-Break via `__djgpp_set_ctrl_c(0)` plus our handler, fatal error, and DJGPP exception signals SIGSEGV/SIGFPE/SIGILL):

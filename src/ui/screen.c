@@ -13,7 +13,7 @@
 static uint16_t back[MAX_ROWS * SCR_COLS];
 static uint16_t front[MAX_ROWS * SCR_COLS];
 static uint16_t *saved;
-static int      rows, active, saved_row, saved_col, old_mode;
+static int      rows, active, saved_row, saved_col, old_mode, old_rows, changed;
 static unsigned short old_shape;
 
 static int bios_mode(void)
@@ -51,22 +51,40 @@ static void set_cursor_shape(unsigned short cx)
     __dpmi_int(0x10, &r);
 }
 
-int scr_init(void)
+/* INT 10h AX=1112h: load the 8x8 ROM font, 50 rows on a VGA (43 on an EGA). */
+static void font_8x8(void)
 {
+    __dpmi_regs r;
+    memset(&r, 0, sizeof(r));
+    r.x.ax = 0x1112;
+    __dpmi_int(0x10, &r);
+}
+
+int scr_init(int want_rows)
+{
+    int text80;
+
     old_mode = bios_mode();
-    if ((old_mode != 3 && old_mode != 2 && old_mode != 7) || ScreenCols() != SCR_COLS) {
-        set_mode(3);
-    } else {
-        saved = malloc((size_t)ScreenRows() * SCR_COLS * 2);
+    text80 = (old_mode == 3 || old_mode == 2 || old_mode == 7) && ScreenCols() == SCR_COLS;
+    old_rows = text80 ? ScreenRows() : 25;
+    if (text80) {
+        saved = malloc((size_t)old_rows * SCR_COLS * 2);
         if (saved)
             ScreenRetrieve(saved);
-        old_mode = -1;                  /* mode unchanged: restore the screen instead */
+    }
+    ScreenGetCursor(&saved_row, &saved_col);
+    old_shape = cursor_shape();
+    changed = 0;
+    if (!text80 || (want_rows > 25 && (old_mode != 3 || old_rows < want_rows)) ||
+        (want_rows <= 25 && old_rows != 25 && old_mode == 3)) {
+        set_mode(3);
+        changed = 1;
+        if (want_rows > 25)
+            font_8x8();
     }
     rows = ScreenRows();
     if (rows > MAX_ROWS)
         rows = MAX_ROWS;
-    ScreenGetCursor(&saved_row, &saved_col);
-    old_shape = cursor_shape();
     set_cursor_shape(0x2000);           /* hide */
     memset(front, 0xFF, sizeof(front)); /* force the first flush */
     memset(back, 0, sizeof(back));
@@ -79,9 +97,12 @@ void scr_shutdown(void)
     if (!active)
         return;
     active = 0;
-    if (old_mode >= 0) {
+    if (changed) {
         set_mode(old_mode);
-    } else if (saved) {
+        if (old_rows > 25 && old_mode == 3)
+            font_8x8();                 /* DOS was in 43/50-line mode */
+    }
+    if (saved && ScreenRows() == old_rows && ScreenCols() == SCR_COLS) {
         ScreenUpdate(saved);
         ScreenSetCursor(saved_row, saved_col);
     }

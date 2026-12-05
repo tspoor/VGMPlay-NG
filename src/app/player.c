@@ -125,7 +125,7 @@ static void play_tick(void)
 static int  opl_open_ok;
 static int  is_z486;
 static char out_desc[96];
-static char out_short[48];
+static char out_short[64];
 static volatile int cleaning;
 
 void player_shutdown(void)
@@ -245,9 +245,8 @@ int player_init(char *msg, unsigned msglen)
              kind == 3 ? "OPL3" : "OPL2", opt.port, opt.hw ? " (assumed)" : "",
              opl_delay_name(&opl), (unsigned long)((1193182UL + opt.divisor / 2) / opt.divisor));
 
-    snprintf(out_short, sizeof(out_short), "%s@%03Xh  %s delays  %lu Hz",
-             kind == 3 ? "OPL3" : "OPL2", opt.port,
-             delay == OPL_DELAY_Z486 ? "z486" : opl_delay_name(&opl),
+    snprintf(out_short, sizeof(out_short), "%s %03Xh   delay %s   %lu Hz",
+             kind == 3 ? "OPL3" : "OPL2", opt.port, opl_delay_name(&opl),
              (unsigned long)((1193182UL + opt.divisor / 2) / opt.divisor));
     sess.rtc0 = opt.stats ? rtc_sync() : -1;
     tick_period = opt.divisor;
@@ -267,6 +266,11 @@ const char *player_output_desc(void)
 const char *player_output_short(void)
 {
     return out_short;
+}
+
+const opl_t *player_opl(void)
+{
+    return &opl;
 }
 
 int player_is_z486(void)

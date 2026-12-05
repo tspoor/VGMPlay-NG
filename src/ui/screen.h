@@ -6,8 +6,9 @@
  * Drawing goes into a buffer; scr_flush() copies only the rows that changed
  * since the last flush to video memory (DJGPP ScreenUpdateLine). No BIOS
  * video calls while running. scr_init() saves the DOS screen and cursor,
- * switches to 80x25 colour text mode if another mode is active and hides the
- * cursor; scr_shutdown() puts everything back.
+ * switches to 80-column colour text mode with the wanted number of rows (50
+ * with the 8x8 font, or 25) and hides the cursor; scr_shutdown() puts the
+ * mode, the screen and the cursor back.
  */
 #ifndef VGM_UI_SCREEN_H
 #define VGM_UI_SCREEN_H
@@ -16,7 +17,8 @@
 
 #define SCR_COLS 80
 
-int  scr_init(void);
+/* want_rows: 50 (or more: whatever the 8x8 font gives) or 25. */
+int  scr_init(int want_rows);
 void scr_shutdown(void);
 int  scr_rows(void);
 /* Text at (x, y), clipped to w columns and padded with spaces. */

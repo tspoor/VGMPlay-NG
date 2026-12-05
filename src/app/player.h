@@ -24,6 +24,7 @@
 #include "core/gd3.h"
 #include "core/vgmexec.h"
 #include "core/vgmhdr.h"
+#include "dev/opl.h"
 
 typedef enum { PL_IDLE = 0, PL_LOADING, PL_PLAYING, PL_ENDED, PL_FAILED } pl_state_t;
 
@@ -65,9 +66,11 @@ int         player_init(char *msg, unsigned msglen);
 void        player_shutdown(void);
 /* "OPL3 at 388h, write delays z486 (8/8 us), timer 4403 Hz" */
 const char *player_output_desc(void);
-/* Compact form for the UI title: "OPL3@388h  z486 delays  4403 Hz" */
+/* Compact form for the UI title: "OPL3 388h   delay z486 (8/8 us)   4403 Hz" */
 const char *player_output_short(void);
 int         player_is_z486(void);
+/* The OPL device, read-only: register shadow and key-on counts for the meters. */
+const opl_t *player_opl(void);
 
 void        player_play(const char *path);
 void        player_set_next(const char *path);

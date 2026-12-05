@@ -15,7 +15,7 @@
 
 vgm_opts_t opt = {
     0x388, 2, DEFAULT_DIVISOR, -1, 0, 0, 0, CHIPMAP_PAN_STEREO, 0, 1, 32, 0, 5, 0, NULL, 0, NULL,
-    0, 0, 0
+    0, 0, 0, 50
 };
 
 void opt_usage(void)
@@ -37,11 +37,12 @@ void opt_usage(void)
          "  /SHUFFLE     play playlists in random order\n"
          "  /REPEAT:x    OFF (default), ALL or ONE\n"
          "  /M3USHORT    save playlists with 8.3 paths\n"
+         "  /ROWS:n      text-mode UI with 50 (default) or 25 rows\n"
          "  /NOZ486      skip the z486 signature probe\n"
          "  /STATS       timer latency, ISR load, gaps, memory and drift vs RTC\n"
          "  /DUMP:file   write the register stream to a file, no playback\n"
          "  /CFG:file    read settings from this file; /NOCFG reads none\n"
-         "Keys: Esc quit, N next, Space pause, Left/Right seek 10 s\n"
+         "Keys: Esc quit, N next, Space pause, Left/Right seek 10 s, T player view, H help\n"
          "\nFree software under the GNU GPL v3 or later; it comes with ABSOLUTELY NO\n"
          "WARRANTY. See LICENSE.TXT; the source is listed in SOURCE.TXT.");
 }
@@ -138,6 +139,9 @@ int opt_set(const char *k, const char *v)
         else if (!strcasecmp(v, "ALL")) opt.repeat = 1;
         else if (!strcasecmp(v, "ONE")) opt.repeat = 2;
         else return -1;
+    } else if (!strcasecmp(k, "ROWS")) {
+        if (number(v, 50, &n) != 0 || (n != 25 && n != 50)) return -1;
+        opt.rows = n;
     } else if (!strcasecmp(k, "M3USHORT")) {
         opt.m3u_short = is_true(v);
     } else if (!strcasecmp(k, "MAXMB")) {

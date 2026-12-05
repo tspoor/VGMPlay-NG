@@ -119,6 +119,14 @@ void opl_write(void *dev, uint8_t bank, uint8_t reg, uint8_t val)
         return;
     if (bank && !(o->shadow[1][0x05] & 1) && reg != 0x05)
         o->known = 0;                   /* NEW = 0: the chip may take this as bank 0 */
+    if (reg >= 0xB0 && reg <= 0xB8 && (val & ~o->shadow[bank][reg] & 0x20)) {
+        o->kon[bank][reg - 0xB0]++;     /* a note starts */
+    } else if (reg == 0xBD && !bank) {
+        uint8_t on = (uint8_t)(val & ~o->shadow[0][0xBD] & 0x1F), i;
+        for (i = 0; i < 5; i++)
+            if (on & (1u << i))
+                o->kon_rhy[i]++;
+    }
     o->shadow[bank][reg] = val;
     if (o->att && is_tl(reg) &&
         oplvol_is_carrier((const uint8_t (*)[256])o->shadow, bank, (uint8_t)(reg - 0x40)))

@@ -53,7 +53,7 @@ ZLIB_CFLAGS  := -O2 -I$(ZLIB_DIR)
 # Sources
 CORE_SRC     := src/core/timebase.c src/core/gzcheck.c src/core/vgmhdr.c src/core/gd3.c \
                 src/core/vgmexec.c src/core/vgmload.c src/core/vgmdump.c src/core/chipmap.c \
-                src/core/oplvol.c src/lib/path.c src/lib/dirlist.c \
+                src/core/oplvol.c src/core/oplmeter.c src/lib/path.c src/lib/dirlist.c \
                 src/lib/playlist.c
 SYS_SRC      := src/sys/pit.c src/sys/cpu.c src/sys/lfn.c src/sys/z486.c src/sys/timer.c \
                 src/dev/opl_detect.c src/dev/opl.c
@@ -61,7 +61,7 @@ ISR_SRC      := src/app/player.c src/core/vgmexec.c src/core/chipmap.c src/core/
 TEST_SRC     := tests/host/test_main.c tests/host/test_timebase.c tests/host/test_gzcheck.c \
                 tests/host/test_vgm.c tests/host/test_load.c \
                 tests/host/test_oplvol.c tests/host/test_lib.c \
-                tests/host/test_playlist.c tests/host/test_opl.c
+                tests/host/test_playlist.c tests/host/test_opl.c tests/host/test_oplmeter.c
 
 ZLIB_DOS_OBJ := $(patsubst %,build/dos/zlib/%.o,$(ZLIB_MODS))
 ZLIB_HOST_OBJ:= $(patsubst %,build/host/zlib/%.o,$(ZLIB_MODS))

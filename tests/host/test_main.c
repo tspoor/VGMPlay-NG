@@ -15,6 +15,7 @@ void test_oplvol(void);
 void test_lib(void);
 void test_playlist(void);
 void test_opl(void);
+void test_oplmeter(void);
 
 static const struct { const char *name; test_fn fn; } tests[] = {
     { "timebase", test_timebase },
@@ -25,6 +26,7 @@ static const struct { const char *name; test_fn fn; } tests[] = {
     { "lib",      test_lib      },
     { "playlist", test_playlist },
     { "opl",      test_opl      },
+    { "oplmeter", test_oplmeter },
 };
 
 int main(void)

@@ -28,6 +28,7 @@ typedef struct {
     int         shuffle;        /* playlist order */
     int         repeat;         /* repeat_t */
     int         m3u_short;      /* save playlists with 8.3 paths */
+    uint32_t    rows;           /* UI text rows: 50 (8x8 font) or 25 */
 } vgm_opts_t;
 
 extern vgm_opts_t opt;

@@ -37,6 +37,7 @@ int dirlist_add(dirlist_t *d, const char *name, int kind)
     strcpy(copy, name);
     d->e[d->n].name = copy;
     d->e[d->n].kind = kind;
+    d->e[d->n].size = 0;
     d->n++;
     if (kind == DL_FILE)
         d->nfiles++;

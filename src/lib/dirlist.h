@@ -11,11 +11,14 @@
 #ifndef VGM_LIB_DIRLIST_H
 #define VGM_LIB_DIRLIST_H
 
+#include <stdint.h>
+
 enum { DL_PARENT = 0, DL_DIR, DL_FILE, DL_DRIVE };
 
 typedef struct {
-    char *name;
-    int   kind;
+    char    *name;
+    int      kind;
+    uint32_t size;              /* bytes (files), set by the scanner */
 } dl_entry_t;
 
 typedef struct {
