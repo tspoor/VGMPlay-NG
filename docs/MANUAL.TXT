@@ -363,6 +363,22 @@ The program stopped and the PC hangs
   restored to its earlier contents: it is reset (every register cleared,
   all notes silenced) and left in OPL2-compatible mode.
 
+The PC hangs while the player runs
+  Start it with VGMPNG /TRACE and use it as before. Four characters top
+  right show what the player is doing, written straight to the screen so
+  they stay visible after a hang:
+    1st  turns while the timer interrupt runs
+    2nd  the current step: K keyboard, H key, P player, O open track,
+         R read track, F/N/B/C/S reading a folder, V check drive,
+         L long file name query, A read whole folder (Ins), D draw,
+         . between steps
+    3rd  a detail for that step (for V the drive letter)
+    4th  turns once per pass of the main program
+  If the 1st still turns after a hang, only the main program waits, in
+  the call that the 2nd character names (for example a DOS folder or disk
+  call); if nothing turns, the whole machine stopped. Please report the
+  four characters.
+
 
 11. Limits
 ----------

@@ -37,6 +37,7 @@
 #include <sys/stat.h>
 #include "app/options.h"
 #include "app/player.h"
+#include "app/trace.h"
 #include "app/version.h"
 #include "core/oplmeter.h"
 #include "core/timebase.h"
@@ -151,6 +152,7 @@ static int drive_exists(int letter)
 {
     __dpmi_regs r;
     memset(&r, 0, sizeof(r));
+    trace_step(TRACE_DRIVE, (char)letter);
     r.x.ax = 0x4409;
     r.h.bl = (unsigned char)(letter - 'A' + 1);
     __dpmi_int(0x21, &r);
@@ -161,6 +163,7 @@ static void update_lfn(void)
 {
     lfn_info_t li;
     char d = cwd[0] && cwd[1] == ':' ? (char)(cwd[0] & ~0x20) : 0;
+    trace_step(TRACE_LFN, d ? d : '?');
     lfn_query(d, &li);
     if (li.available && li.libc_lfn)
         snprintf(lfn_desc, sizeof(lfn_desc), "LFN %c: on (%s)", d ? d : '?', li.fs_name);
@@ -177,6 +180,7 @@ static void scan_close(void)
     if (scan && !memcmp(ff.lfn_magic, "LFN32", 6)) {
         __dpmi_regs r;
         memset(&r, 0, sizeof(r));
+        trace_step(TRACE_FCLOSE, ' ');
         r.x.ax = 0x71A1;
         r.x.bx = (unsigned short)ff.lfn_handle;
         __dpmi_int(0x21, &r);
@@ -201,6 +205,7 @@ static void open_dir(const char *path, const char *select_name)
         snprintf(pat, sizeof(pat), "%s%s*.*", cwd, cwd[strlen(cwd) - 1] == '/' ? "" : "/");
         errno = 0;
         /* Hidden and system entries are left out (no FA_HIDDEN / FA_SYSTEM). */
+        trace_step(TRACE_FFIRST, cwd[0]);
         if (findfirst(pat, &ff, FA_DIREC | FA_RDONLY | FA_ARCH) == 0) {
             scan = 1;
         } else if (errno != ENOENT && errno != ENMFILE) {
@@ -226,6 +231,7 @@ static void scan_finish(void)
             char n[3] = { (char)c, ':', 0 };
             dirlist_add(&list, n, DL_DRIVE);
         }
+    trace_step(TRACE_SORT, ' ');
     dirlist_sort(&list);
     bsel = 0;
     if (select_after[0])
@@ -261,6 +267,7 @@ static int scan_step(void)
                 list.e[list.n - 1].size = (uint32_t)ff.ff_fsize;
             }
         }
+        trace_step(TRACE_FNEXT, (char)('0' + i % 10));
         if (findnext(&ff) != 0)
             ff.ff_name[0] = '\0';
     }
@@ -276,6 +283,7 @@ static int add_folder(playlist_t *dst, const char *dir)
     int i, n = 0;
 
     dirlist_init(&d);
+    trace_step(TRACE_FOLDER, ' ');
     dp = opendir(dir);
     if (!dp)
         return -1;
@@ -1208,6 +1216,8 @@ static void draw(void)
     layout_t L;
     int y;
 
+    trace_step(TRACE_DRAW, ' ');
+
     player_status(&s);
     get_layout(&L);
     update_meters(&s);
@@ -1492,15 +1502,22 @@ int ui_run(const char *start_dir)
     draw();
 
     while (!quit) {
+        static unsigned loops;
         int ev, dirty = 0;
         uint32_t now = timer_ticks();
 
+        trace_spin(79, ++loops);
+        trace_step(TRACE_KEY, ' ');
         while (kbhit() && !quit) {
-            quit = handle_key(getkey());
+            int k = getkey();
+            trace_step(TRACE_CMD, k >= 0x20 && k < 0x7F ? (char)k : '#');
+            quit = handle_key(k);
             dirty = 1;
+            trace_step(TRACE_KEY, ' ');
         }
         if (player_break_requested())
             quit = 1;                   /* Ctrl-Break / Ctrl-C: as Esc */
+        trace_step(TRACE_POLL, ' ');
         ev = player_poll();
         if (ev & PL_EV_ERROR) {
             pl_status_t s;
@@ -1535,12 +1552,14 @@ int ui_run(const char *start_dir)
             if (s.h)
                 src->it[cur].secs = (int32_t)(s.h->total_samples / TB_VGM_RATE);
         }
+        trace_step(TRACE_SCAN, ' ');
         if (scan_step())
             dirty = 1;
         if (dirty || tb_pit_to_ms((uint64_t)(now - last_draw) * opt.divisor) >= 40) {
             draw();
             last_draw = now;
         }
+        trace_step(TRACE_IDLE, ' ');
     }
 
     if (opt.scrdump) {

@@ -9,6 +9,7 @@
 #include <crt0.h>
 #include "app/options.h"
 #include "app/player.h"
+#include "app/trace.h"
 #include "core/chipmap.h"
 #include "core/timebase.h"
 #include "core/vgmload.h"
@@ -57,7 +58,10 @@ static void play_tick(void)
     uint32_t start, left = 0, reserve;
     uint16_t last = 0;
     int timing = 0;
+    static unsigned spin;
 
+    if (opt.trace && (++spin & 31) == 0)
+        trace_spin(76, spin >> 5);
     if (!play_active || paused)
         return;
     credit += (int32_t)tick_period;
@@ -326,13 +330,16 @@ static void slot_start(slot_t *s)
         strcpy(s->f.err, "out of memory");
         return;
     }
+    trace_step(TRACE_OPEN, (char)('0' + (s - slots)));
     vgm_load_open(&s->f, s->path, opt.max_mb * 1024UL * 1024UL);
 }
 
 static void slot_pump(slot_t *s)
 {
-    if (s->f.state == VGM_LD_LOADING)
+    if (s->f.state == VGM_LD_LOADING) {
+        trace_step(TRACE_READ, (char)('0' + (s - slots)));
         vgm_load_step(&s->f, VGM_LOAD_CHUNK);
+    }
     if (s->hdr == 0 && s->f.state != VGM_LD_ERROR &&
         (s->f.state == VGM_LD_DONE || s->f.valid >= 0x100)) {
         s->herr = vgm_parse_header(s->f.data, s->f.size, &s->h);

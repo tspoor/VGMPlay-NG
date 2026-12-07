@@ -29,6 +29,7 @@ typedef struct {
     int         repeat;         /* repeat_t */
     int         m3u_short;      /* save playlists with 8.3 paths */
     uint32_t    rows;           /* UI text rows: 50 (8x8 font) or 25 */
+    int         trace;          /* /TRACE: progress marks top right (hang hunting) */
 } vgm_opts_t;
 
 extern vgm_opts_t opt;

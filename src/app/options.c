@@ -15,7 +15,7 @@
 
 vgm_opts_t opt = {
     0x388, 2, DEFAULT_DIVISOR, -1, 0, 0, 0, CHIPMAP_PAN_STEREO, 0, 1, 32, 0, 5, 0, NULL, 0, NULL,
-    0, 0, 0, 50
+    0, 0, 0, 50, 0
 };
 
 void opt_usage(void)
@@ -266,6 +266,10 @@ int opt_parse_args(int argc, char **argv)
         }
         if (!strcasecmp(key, "SCRDUMP") && v && *v) {
             opt.scrdump = v;
+            continue;
+        }
+        if (!strcasecmp(key, "TRACE") && !v) {
+            opt.trace = 1;
             continue;
         }
         if (!strcasecmp(key, "CLI") && !v) {
