@@ -790,9 +790,34 @@ static void draw_state(int x, int y, const pl_status_t *s)
     scr_put(x, y, 20, a, t);
 }
 
+/* "YM3812 (OPL2), 3579545 Hz": the chip and its clock from the header, with
+ * a note when only part of the music plays. When it does not fit in 'width',
+ * the chip family in brackets goes first, then the note. */
+static void chip_line(char *buf, size_t n, const vgm_header_t *h, int width)
+{
+    const char *name = vgm_chip_name(h->chip), *br = strchr(name, '(');
+    const char *pre = (h->flags & VGM_F_DUAL_OPL) ? "2x " : "";
+    const char *note = (h->flags & VGM_F_Y8950_ADPCM) ? ", FM only" :
+                       ((h->flags & VGM_F_DUAL_OPL) && h->chip == VGM_CHIP_YMF262) ? ", 1st only" : "";
+    int full = (int)strlen(name), nl = full, i;
+
+    if (br) {
+        nl = (int)(br - name);
+        while (nl > 0 && name[nl - 1] == ' ')
+            nl--;
+    }
+    for (i = 0; i < 4; i++) {           /* full; short name; short, no note; full, no note */
+        snprintf(buf, n, "%s%.*s%s, %lu Hz", pre, (i == 0 || i == 3) ? full : nl, name,
+                 i < 2 ? note : "", (unsigned long)h->chip_clock);
+        if ((int)strlen(buf) <= width)
+            return;
+    }
+    snprintf(buf, n, "%s%.*s, %lu Hz", pre, nl, name, (unsigned long)h->chip_clock);
+}
+
 static void draw_now(int y, int h, const pl_status_t *s)
 {
-    char b[GD3_FIELD_MAX * 2 + 8], t1[16], t2[16], chip[48], file[64], sz[16];
+    char b[GD3_FIELD_MAX * 2 + 8], t1[16], t2[16], chip[48], fmt[24];
     int full = h >= 8, bar = 60, fill = 0, i;
     const char *title;
 
@@ -809,12 +834,9 @@ static void draw_now(int y, int h, const pl_status_t *s)
     put_scroll(10, y + 1, 46, A_VAL, title, track_since);
     draw_state(58, y + 1, s);
 
-    snprintf(chip, sizeof(chip), "%s%s%s", (s->h->flags & VGM_F_DUAL_OPL) ? "2x " : "",
-             vgm_chip_name(s->h->chip),
-             (s->h->flags & VGM_F_Y8950_ADPCM) ? ", FM only" :
-             ((s->h->flags & VGM_F_DUAL_OPL) && s->h->chip == VGM_CHIP_YMF262) ? ", 1st only" : "");
-    fmt_size(sz, s->file_size);
-    snprintf(file, sizeof(file), "%s %s", path_basename(s->path), sz);
+    chip_line(chip, sizeof(chip), s->h, 28);
+    snprintf(fmt, sizeof(fmt), "VGM %lx.%02lx%s", (unsigned long)(s->h->version >> 8),
+             (unsigned long)(s->h->version & 0xFF), s->compressed ? ", gzip" : "");
     fmt_time(t1, s->samples);
     if (s->total)
         fmt_time(t2, s->total);
@@ -841,7 +863,7 @@ static void draw_now(int y, int h, const pl_status_t *s)
         label_value(2, y + 5, 28, "Chip", chip);
         label_value(39, y + 2, 15, "Date", tag(s, GD3_DATE));
         label_value(39, y + 3, 15, "Ripper", tag(s, GD3_RIPPER));
-        label_value(39, y + 4, 15, "File", file);
+        label_value(39, y + 4, 15, "Format", fmt);
         label_value(39, y + 5, 15, "Output", short_mapping(s->mapping));
         put_at(63, y + 2, A_LBL, "Track");  put_cut(69, y + 2, 9, A_VAL, tr);
         put_at(63, y + 3, A_LBL, "Time");   put_cut(69, y + 3, 9, A_VAL, t1);

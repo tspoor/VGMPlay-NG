@@ -120,9 +120,11 @@ Playlist (L) and Quit (Q or Esc). The buttons cannot be clicked.
 Browser view:
 
 - Top: "Now playing" with the title, game, author, system, date and
-  ripper from the file's tag, the chip, the file and how it is played
-  (Output), the state, track number, time, total length, loop pass and a
-  progress bar.
+  ripper from the file's tag, the chip with its clock in Hz, the file
+  format (VGM version, "gzip" for a .VGZ) and how it is played (Output),
+  the state, track number, time, total length, loop pass and a progress
+  bar. "System" is what the file's tag says (often the machine, such as
+  IBM PC/AT); "Chip" is read from the file header.
 - Left: folders, music files (.VGM, .VGZ), playlists (.M3U) and drives,
   with type and size. Below: the number of folders, music files and
   playlists.
