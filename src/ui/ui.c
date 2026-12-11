@@ -234,9 +234,9 @@ static void scan_finish(void)
     trace_step(TRACE_SORT, ' ');
     dirlist_sort(&list);
     bsel = 0;
-    if (select_after[0])
+    if (select_after[0])                /* _fixpath lowercases names like FADE */
         for (i = 0; i < list.n; i++)
-            if (!strcmp(list.e[i].name, select_after)) {
+            if (!strcasecmp(list.e[i].name, select_after)) {
                 bsel = i;
                 break;
             }
